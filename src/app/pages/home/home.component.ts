@@ -196,15 +196,19 @@ export class HomeComponent implements OnInit, OnDestroy {
   }
 
   async cargarServiciosDelLocal() {
-    try {
-      const { data, error } = await this.supabaseService.obtenerServiciosPorLocal(this.localId);
-      if (!error && data) {
-        this.listaServicios = data;
-      }
-    } catch (err) {
-      console.error('Error al obtener servicios:', err);
+  try {
+    const { data, error } = await this.supabaseService.obtenerServiciosPorLocal(this.localId);
+
+    if (!error && data) {
+      this.listaServicios = [...data].sort(
+        (a, b) => Number(a.precio) - Number(b.precio)
+      );
     }
+
+  } catch (err) {
+    console.error('Error al obtener servicios:', err);
   }
+}
 
   suscribirACambiosLocal() {
     this.localSubscription = this.supabaseService.escucharCambiosLocal(this.localId, async () => {
