@@ -1,0 +1,112 @@
+@if (cargando) {
+  <div class="loader-overlay">
+    <div class="spinner"></div>
+    <p>Verificando credenciales de Super-Admin...</p>
+  </div>
+} @else {
+  <div class="super-admin-layout">
+    
+    <!-- BARRA LATERAL / SIDEBAR -->
+    <aside class="sidebar">
+      <div class="brand">
+        <span class="orn">✦</span>
+        <h2>SaaS Control</h2>
+        <span class="badge-super">Super Admin</span>
+      </div>
+
+      <div class="admin-info">
+        <p class="label">Conectado como:</p>
+        <p class="email">{{ usuarioEmail }}</p>
+      </div>
+
+      <nav class="nav-menu">
+        <a class="nav-item active">
+          <span>🏢</span> Locales Registrados
+        </a>
+      </nav>
+
+      <div class="sidebar-footer">
+        <button class="btn-logout" (click)="cerrarSesion()">Cerrar Sesión</button>
+      </div>
+    </aside>
+
+    <!-- CONTENIDO PRINCIPAL -->
+    <main class="main-content">
+      <header class="content-header">
+        <div>
+          <h1>Panel General de la Plataforma</h1>
+          <p>Monitoreo global de negocios, comercios y métricas del SaaS.</p>
+        </div>
+      </header>
+
+      <!-- TARJETAS DE ESTADÍSTICAS -->
+      <div class="stats-grid">
+        <div class="stat-card">
+          <span class="stat-icon">🏬</span>
+          <div>
+            <h3>Total de Locales</h3>
+            <p class="stat-value">{{ estadisticas.totalLocales }}</p>
+          </div>
+        </div>
+
+        <div class="stat-card">
+          <span class="stat-icon">👥</span>
+          <div>
+            <h3>Usuarios / Perfiles</h3>
+            <p class="stat-value">{{ estadisticas.totalUsuarios }}</p>
+          </div>
+        </div>
+
+        <div class="stat-card">
+          <span class="stat-icon">📅</span>
+          <div>
+            <h3>Reservas Totales</h3>
+            <p class="stat-value">{{ estadisticas.totalReservas }}</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- TABLA DE LOCALES REGISTRADOS -->
+      <section class="table-section">
+        <div class="section-title">
+          <h2>Negocios Activos en el Sistema</h2>
+          <span class="count-badge">{{ locales.length }} locales</span>
+        </div>
+
+        <div class="table-container">
+          <table>
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Nombre del Local</th>
+                <th>Slug (Enlace)</th>
+                <th>Fecha de Creación</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (local of locales; track local.id) {
+                <tr>
+                  <td>#{{ local.id }}</td>
+                  <td>
+                    <div class="local-name-cell">
+                      <strong>{{ local.nombre }}</strong>
+                    </div>
+                  </td>
+                  <td>
+                    <code class="slug-tag">/{{ local.slug }}</code>
+                  </td>
+                  <td>{{ local.created_at | date:'mediumDate' }}</td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="4" class="empty-state">No hay locales registrados todavía.</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+
+  </div>
+}

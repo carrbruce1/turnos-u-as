@@ -47,7 +47,7 @@ button, input {
 .login-container {
   width: 100%;
   background: var(--paper);
-  border-radius: 24px;
+  border-radius: 10px;
   display: grid;
   grid-template-columns: 1fr;
   overflow: hidden;

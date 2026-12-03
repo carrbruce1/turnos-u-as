@@ -14,6 +14,7 @@ import { SupabaseService } from '../../services/supabase.service';
 export class LoginComponent implements OnInit {
   loginForm!: FormGroup;
   cargando = false;
+  private readonly EMAIL_SUPER_ADMIN = 'brucecarr1290@gmail.com';
 
   // Estados para modales / mensajes
   mostrarModal = false;
@@ -29,7 +30,6 @@ export class LoginComponent implements OnInit {
   ) {}
 
   ngOnInit(): void {
-    // 1. RECUERDO DE EMAIL (Recordarme)
     const emailGuardado = localStorage.getItem('remember_email') || '';
 
     this.loginForm = this.fb.group({
@@ -44,9 +44,6 @@ export class LoginComponent implements OnInit {
     return this.loginForm.get(field);
   }
 
-  // ----------------------------------------------------
-  // A) INICIAR SESIÓN (con Recordarme)
-  // ----------------------------------------------------
   async onSubmit(): Promise<void> {
     if (this.loginForm.invalid) {
       this.loginForm.markAllAsTouched();
@@ -78,7 +75,12 @@ export class LoginComponent implements OnInit {
 
       setTimeout(() => {
         this.cerrarModal();
-        this.router.navigate(['/admin']);
+
+        if (email.trim().toLowerCase() === this.EMAIL_SUPER_ADMIN.trim().toLowerCase()) {
+          this.router.navigate(['/superAdmin']);
+        } else {
+          this.router.navigate(['/admin']);
+        }
       }, 1500);
 
     } catch (err: any) {
@@ -106,6 +108,7 @@ export class LoginComponent implements OnInit {
     }
     return msg;
   }
+
   onIrARegistro(): void {
     this.router.navigate(['/registro']);
   }
