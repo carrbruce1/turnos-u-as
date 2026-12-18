@@ -2,6 +2,7 @@ import {
   Component,
   OnInit,
   OnDestroy,
+  HostListener,
   inject,
   ChangeDetectorRef
 } from '@angular/core';
@@ -68,6 +69,9 @@ export class AdminComponent implements OnInit, OnDestroy {
   turnosTotales: Reserva[] = [];
   turnosFiltrados: Reserva[] = [];
   historialFiltrado: Reserva[] = [];
+
+  // Turno abierto en el modal de detalle
+  turnoSeleccionado: Reserva | null = null;
 
   estadoFiltro = 'en_proceso';
   cantidadEnProceso = 0;
@@ -217,32 +221,33 @@ export class AdminComponent implements OnInit, OnDestroy {
     }));
   }
 
+  // Colores alineados con el tema oscuro del panel
   get distribucionEstados(): EstadoEstadistica[] {
     return [
       {
         nombre: 'Finalizados',
         cantidad: this.totalFinalizados,
-        color: '#8bba9b'
+        color: '#4ade80'
       },
       {
         nombre: 'Pendientes',
         cantidad: this.totalPendientes,
-        color: '#e8bd78'
+        color: '#f4c542'
       },
       {
         nombre: 'Confirmados',
         cantidad: this.totalConfirmados,
-        color: '#c18aa7'
+        color: '#5aa9ff'
       },
       {
         nombre: 'En proceso',
         cantidad: this.totalEnProceso,
-        color: '#a8a0d2'
+        color: '#ff8a3d'
       },
       {
         nombre: 'Rechazados',
         cantidad: this.cantidadRechazados,
-        color: '#d98989'
+        color: '#ff5d5d'
       }
     ];
   }
@@ -251,7 +256,7 @@ export class AdminComponent implements OnInit, OnDestroy {
     const total = this.turnosTotales.length;
 
     if (total === 0) {
-      return 'conic-gradient(#eee7e9 0% 100%)';
+      return 'conic-gradient(#1e1e23 0% 100%)';
     }
 
     let acumulado = 0;
@@ -266,7 +271,7 @@ export class AdminComponent implements OnInit, OnDestroy {
       });
 
     if (segmentos.length === 0) {
-      return 'conic-gradient(#eee7e9 0% 100%)';
+      return 'conic-gradient(#1e1e23 0% 100%)';
     }
 
     return `conic-gradient(${segmentos.join(', ')})`;
@@ -443,6 +448,14 @@ export class AdminComponent implements OnInit, OnDestroy {
         return fechaB.getTime() - fechaA.getTime();
       });
 
+      // Si hay un detalle abierto, lo sincronizamos con los datos recién cargados
+      if (this.turnoSeleccionado) {
+        const idAbierto = String(this.turnoSeleccionado.id);
+
+        this.turnoSeleccionado =
+          this.turnosTotales.find(t => String(t.id) === idAbierto) || null;
+      }
+
       this.actualizarContadores();
       this.aplicarFiltros();
       this.cdr.detectChanges();
@@ -523,6 +536,47 @@ export class AdminComponent implements OnInit, OnDestroy {
       );
     } else {
       this.historialFiltrado = baseHistorial;
+    }
+  }
+
+  // ---------------------------------------------------------
+  // DETALLE DEL TURNO
+  // ---------------------------------------------------------
+
+  abrirDetalleTurno(turno: Reserva): void {
+    this.turnoSeleccionado = turno;
+    this.cdr.detectChanges();
+  }
+
+  cerrarDetalleTurno(): void {
+    this.turnoSeleccionado = null;
+    this.cdr.detectChanges();
+  }
+
+  finalizarDesdeDetalle(): void {
+    const id = this.turnoSeleccionado?.id;
+
+    this.cerrarDetalleTurno();
+
+    if (id !== undefined && id !== null) {
+      void this.cambiarEstadoTurno(id, 'finalizado');
+    }
+  }
+
+  rechazarDesdeDetalle(): void {
+    const id = this.turnoSeleccionado?.id;
+
+    this.cerrarDetalleTurno();
+
+    if (id !== undefined && id !== null) {
+      this.cancelarTurno(id);
+    }
+  }
+
+  @HostListener('document:keydown.escape')
+  onEscape(): void {
+    if (this.turnoSeleccionado) {
+      this.cerrarDetalleTurno();
     }
   }
 
@@ -1428,7 +1482,7 @@ export class AdminComponent implements OnInit, OnDestroy {
     return fechaStr;
   }
 
-  formatearFechaLarga(fechaStr: string): string {
+  formatearFechaLarga(fechaStr: string, conAnio = false): string {
     if (!fechaStr) return '';
 
     const fecha = new Date(
@@ -1440,7 +1494,8 @@ export class AdminComponent implements OnInit, OnDestroy {
     const opciones: Intl.DateTimeFormatOptions = {
       weekday: 'long',
       day: 'numeric',
-      month: 'long'
+      month: 'long',
+      ...(conAnio ? { year: 'numeric' } : {})
     };
 
     const texto = fecha.toLocaleDateString('es-ES', opciones);

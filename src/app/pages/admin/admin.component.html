@@ -143,71 +143,45 @@
           </div>
         </div>
 
-        <div class="table-container">
-          <table>
-            <thead>
-              <tr>
-                <th>Cliente</th>
-                <th>Teléfono</th>
-                <th>Servicio</th>
-                <th>Notas</th>
-                <th>Fecha</th>
-                <th>Hora</th>
-                <th>Estado</th>
-                <th>Acciones</th>
-              </tr>
-            </thead>
+        <!-- TARJETAS DE TURNOS -->
+        <div class="turnos-grid" *ngIf="turnosFiltrados.length > 0; else sinTurnos">
+          <article
+            class="turno-card"
+            *ngFor="let turno of turnosFiltrados"
+            [ngClass]="turno.estado"
+            tabindex="0"
+            (click)="abrirDetalleTurno(turno)"
+            (keydown.enter)="abrirDetalleTurno(turno)">
 
-            <tbody>
-              <tr *ngFor="let turno of turnosFiltrados">
-                <td data-label="Cliente">
-                  <div class="client-cell">
-                    <span class="client-avatar">{{ (turno.nombre_cliente || 'C').charAt(0).toUpperCase() }}</span>
-                    <strong>{{ turno.nombre_cliente || 'Sin nombre' }}</strong>
-                  </div>
-                </td>
-                <td data-label="Teléfono">{{ turno.telefono_cliente || '-' }}</td>
-                <td data-label="Servicio">{{ turno.servicio || 'General' }}</td>
-                <td data-label="Notas" >{{ turno.notas || '-' }}</td>
-                <td data-label="Fecha">{{ formatearFechaLatina(turno.fecha) }}</td>
-                <td data-label="Hora">{{ turno.hora }} hs</td>
-                <td data-label="Estado">
-                  <span class="badge" [ngClass]="turno.estado">
-                    {{ textoEstado(turno.estado) }}
-                  </span>
-                </td>
-                <td data-label="Acciones">
-                  <div class="acciones-turno" *ngIf="turno.estado !== 'finalizado' && turno.estado !== 'rechazado'">
-                    <button
-                      type="button"
-                      class="btn-sm btn-finalizar"
-                      (click)="cambiarEstadoTurno(turno.id, 'finalizado')">
-                      Finalizar
-                    </button>
-                    <button
-                      type="button"
-                      class="btn-sm btn-rechazar"
-                      (click)="cancelarTurno(turno.id)">
-                      Rechazar
-                    </button>
-                  </div>
-                  <span class="action-done" *ngIf="turno.estado === 'finalizado'">Turno finalizado</span>
-                  <span class="action-rejected" *ngIf="turno.estado === 'rechazado'">Turno rechazado</span>
-                </td>
-              </tr>
+            <div class="turno-card-top">
+              <span class="turno-hora">{{ turno.hora }} hs</span>
+              <span class="badge" [ngClass]="turno.estado">{{ textoEstado(turno.estado) }}</span>
+            </div>
 
-              <tr *ngIf="turnosFiltrados.length === 0">
-                <td colspan="8">
-                  <div class="empty-state">
-                    <span>⌕</span>
-                    <strong>No se encontraron turnos</strong>
-                    <p>Probá cambiar los filtros o el término de búsqueda.</p>
-                  </div>
-                </td>
-              </tr>
-            </tbody>
-          </table>
+            <strong class="turno-cliente">{{ turno.nombre_cliente || 'Sin nombre' }}</strong>
+            <span class="turno-servicio">{{ turno.servicio || 'General' }}</span>
+
+            <div class="turno-meta">
+              <span>{{ formatearFechaLarga(turno.fecha) }}</span>
+              <span *ngIf="turno.telefono_cliente">{{ turno.telefono_cliente }}</span>
+            </div>
+
+            <div class="acciones-turno"
+                 *ngIf="turno.estado !== 'finalizado' && turno.estado !== 'rechazado'"
+                 (click)="$event.stopPropagation()">
+              <button type="button" class="btn-sm btn-finalizar" (click)="cambiarEstadoTurno(turno.id, 'finalizado')">Finalizar</button>
+              <button type="button" class="btn-sm btn-rechazar" (click)="cancelarTurno(turno.id)">Rechazar</button>
+            </div>
+          </article>
         </div>
+
+        <ng-template #sinTurnos>
+          <div class="empty-state">
+            <span>⌕</span>
+            <strong>No se encontraron turnos</strong>
+            <p>Probá cambiar los filtros o el término de búsqueda.</p>
+          </div>
+        </ng-template>
       </div>
     </section>
 
@@ -234,48 +208,36 @@
           </div>
         </div>
 
-        <div class="table-container">
-          <table>
-            <thead>
-              <tr>
-                <th>Cliente</th>
-                <th>Teléfono</th>
-                <th>Servicio</th>
-                <th>Notas</th>
-                <th>Fecha</th>
-                <th>Hora</th>
-                <th>Estado</th>
-              </tr>
-            </thead>
+        <div class="turnos-grid" *ngIf="historialFiltrado.length > 0; else sinHistorial">
+          <article
+            class="turno-card finalizado"
+            *ngFor="let turno of historialFiltrado"
+            tabindex="0"
+            (click)="abrirDetalleTurno(turno)"
+            (keydown.enter)="abrirDetalleTurno(turno)">
 
-            <tbody>
-              <tr *ngFor="let turno of historialFiltrado">
-                <td data-label="Cliente">
-                  <div class="client-cell">
-                    <span class="client-avatar">{{ (turno.nombre_cliente || 'C').charAt(0).toUpperCase() }}</span>
-                    <strong>{{ turno.nombre_cliente || 'Sin nombre' }}</strong>
-                  </div>
-                </td>
-                <td data-label="Teléfono">{{ turno.telefono_cliente || '-' }}</td>
-                <td data-label="Servicio">{{ turno.servicio || 'General' }}</td>
-                <td data-label="Notas" class="notas-cell">{{ turno.notas || '-' }}</td>
-                <td data-label="Fecha">{{ formatearFechaLatina(turno.fecha) }}</td>
-                <td data-label="Hora">{{ turno.hora }} hs</td>
-                <td data-label="Estado"><span class="badge finalizado">Finalizado</span></td>
-              </tr>
+            <div class="turno-card-top">
+              <span class="turno-hora">{{ turno.hora }} hs</span>
+              <span class="badge finalizado">Finalizado</span>
+            </div>
 
-              <tr *ngIf="historialFiltrado.length === 0">
-                <td colspan="7">
-                  <div class="empty-state">
-                    <span>◷</span>
-                    <strong>Todavía no hay turnos finalizados</strong>
-                    <p>Cuando finalices una cita, aparecerá en este historial.</p>
-                  </div>
-                </td>
-              </tr>
-            </tbody>
-          </table>
+            <strong class="turno-cliente">{{ turno.nombre_cliente || 'Sin nombre' }}</strong>
+            <span class="turno-servicio">{{ turno.servicio || 'General' }}</span>
+
+            <div class="turno-meta">
+              <span>{{ formatearFechaLarga(turno.fecha) }}</span>
+              <span *ngIf="turno.telefono_cliente">{{ turno.telefono_cliente }}</span>
+            </div>
+          </article>
         </div>
+
+        <ng-template #sinHistorial>
+          <div class="empty-state">
+            <span>◷</span>
+            <strong>Todavía no hay turnos finalizados</strong>
+            <p>Cuando finalices una cita, aparecerá en este historial.</p>
+          </div>
+        </ng-template>
       </div>
     </section>
 
@@ -463,217 +425,426 @@
   </main>
 </div>
 
+<!-- DETALLE DEL TURNO -->
+<div class="modal-overlay" *ngIf="turnoSeleccionado" (click)="cerrarDetalleTurno()">
+  <div class="detalle-card" [ngClass]="turnoSeleccionado.estado" (click)="$event.stopPropagation()">
+    <header class="detalle-header">
+      <span class="client-avatar">{{ (turnoSeleccionado.nombre_cliente || 'C').charAt(0).toUpperCase() }}</span>
+      <div>
+        <h2>{{ turnoSeleccionado.nombre_cliente || 'Sin nombre' }}</h2>
+        <span class="badge" [ngClass]="turnoSeleccionado.estado">{{ textoEstado(turnoSeleccionado.estado) }}</span>
+      </div>
+      <button type="button" class="btn-close" (click)="cerrarDetalleTurno()">×</button>
+    </header>
+
+    <div class="detalle-grid">
+      <div class="detalle-item">
+        <span>Fecha</span>
+        <strong>{{ formatearFechaLarga(turnoSeleccionado.fecha, true) }}</strong>
+      </div>
+      <div class="detalle-item">
+        <span>Hora</span>
+        <strong>{{ turnoSeleccionado.hora }} hs</strong>
+      </div>
+      <div class="detalle-item">
+        <span>Servicio</span>
+        <strong>{{ turnoSeleccionado.servicio || 'General' }}</strong>
+      </div>
+      <div class="detalle-item">
+        <span>Teléfono</span>
+        <strong>
+          <a *ngIf="turnoSeleccionado.telefono_cliente; else sinTel" [href]="'tel:' + turnoSeleccionado.telefono_cliente">{{ turnoSeleccionado.telefono_cliente }}</a>
+          <ng-template #sinTel>-</ng-template>
+        </strong>
+      </div>
+      <div class="detalle-item full">
+        <span>Notas</span>
+        <strong>{{ turnoSeleccionado.notas || 'Sin notas' }}</strong>
+      </div>
+    </div>
+
+    <footer class="detalle-footer">
+      <ng-container *ngIf="turnoSeleccionado.estado !== 'finalizado' && turnoSeleccionado.estado !== 'rechazado'">
+        <button type="button" class="btn-primary" (click)="finalizarDesdeDetalle()">Finalizar</button>
+        <button type="button" class="btn-sm btn-rechazar" (click)="rechazarDesdeDetalle()">Rechazar</button>
+      </ng-container>
+      <button type="button" class="btn-sm btn-neutro" (click)="cerrarDetalleTurno()">Cerrar</button>
+    </footer>
+  </div>
+</div>
+
 <!-- MODAL DE AJUSTES -->
 <div class="modal-overlay" *ngIf="mostrarModalAjustes">
-  <div class="modal-card modal-lg">
-    <header class="modal-header">
-      <div>
+  <div class="st-modal" role="dialog" aria-modal="true" aria-label="Ajustes del local">
+
+    <!-- Navegación lateral -->
+    <aside class="st-nav">
+      <div class="st-nav-head">
         <span class="eyebrow">CONFIGURACIÓN</span>
         <h2>Ajustes del local</h2>
       </div>
-      <button type="button" class="btn-close" (click)="cerrarAjustes()">×</button>
-    </header>
 
-    <div class="tabs-header">
-      <button type="button" [class.active]="pestanaAjustes === 'servicios'" (click)="cambiarPestanaAjustes('servicios')">Servicios</button>
-      <button type="button" [class.active]="pestanaAjustes === 'branding'" (click)="cambiarPestanaAjustes('branding')">Banner y logo</button>
-      <button type="button" [class.active]="pestanaAjustes === 'horarios'" (click)="cambiarPestanaAjustes('horarios')">Horarios</button>
-      <button type="button" [class.active]="pestanaAjustes === 'feriados'" (click)="cambiarPestanaAjustes('feriados')">Días de cierre</button>
-    </div>
+      <nav class="st-tabs">
+        <button type="button" class="st-tab" [class.active]="pestanaAjustes === 'servicios'" (click)="cambiarPestanaAjustes('servicios')">
+          <span class="st-tab-icon">✦</span>
+          <span class="st-tab-text"><strong>Servicios</strong><small>Precios y duración</small></span>
+        </button>
+        <button type="button" class="st-tab" [class.active]="pestanaAjustes === 'branding'" (click)="cambiarPestanaAjustes('branding')">
+          <span class="st-tab-icon">▣</span>
+          <span class="st-tab-text"><strong>Banner y logo</strong><small>Imagen del local</small></span>
+        </button>
+        <button type="button" class="st-tab" [class.active]="pestanaAjustes === 'horarios'" (click)="cambiarPestanaAjustes('horarios')">
+          <span class="st-tab-icon">◷</span>
+          <span class="st-tab-text"><strong>Horarios</strong><small>Atención y descanso</small></span>
+        </button>
+        <button type="button" class="st-tab" [class.active]="pestanaAjustes === 'feriados'" (click)="cambiarPestanaAjustes('feriados')">
+          <span class="st-tab-icon">⊘</span>
+          <span class="st-tab-text"><strong>Días de cierre</strong><small>Feriados y excepciones</small></span>
+        </button>
+      </nav>
+    </aside>
 
-    <div class="modal-body">
-      <!-- SERVICIOS -->
-      <div *ngIf="pestanaAjustes === 'servicios'" class="tab-content">
-        <div class="servicios-container-scroll">
-          <h3>Agregar nuevo servicio</h3>
-          <div class="form-grid">
-            <div class="form-group">
-              <label>Nombre del servicio</label>
-              <input type="text" [(ngModel)]="nuevoServicio.nombre" placeholder="Ej. Esmaltado semipermanente" />
+    <!-- Contenido -->
+    <section class="st-main">
+      <header class="st-main-head">
+        <div>
+          <h3>{{ pestanaAjustes === 'servicios' ? 'Servicios' : pestanaAjustes === 'branding' ? 'Banner y logo' : pestanaAjustes === 'horarios' ? 'Horarios' : 'Días de cierre' }}</h3>
+          <p>
+            <ng-container *ngIf="pestanaAjustes === 'servicios'">Agregá, editá o eliminá lo que ofrecés a tus clientes.</ng-container>
+            <ng-container *ngIf="pestanaAjustes === 'branding'">Así se ve tu local en la página de reservas.</ng-container>
+            <ng-container *ngIf="pestanaAjustes === 'horarios'">Definí cuándo atendés y cuándo hacés tu descanso.</ng-container>
+            <ng-container *ngIf="pestanaAjustes === 'feriados'">Controlá los días y fechas en los que no se puede reservar.</ng-container>
+          </p>
+        </div>
+        <button type="button" class="btn-close" aria-label="Cerrar" (click)="cerrarAjustes()">×</button>
+      </header>
+
+      <div class="st-body">
+
+        <!-- SERVICIOS -->
+        <div *ngIf="pestanaAjustes === 'servicios'" class="st-stack">
+          <div class="st-card">
+            <div class="st-card-head">
+              <div>
+                <h4>Nuevo servicio</h4>
+                <p>Completá los datos y registralo.</p>
+              </div>
             </div>
-            <div class="form-group">
-              <label>Precio ($)</label>
-              <input type="number" min="0" [(ngModel)]="nuevoServicio.precio" placeholder="0" />
+
+            <div class="st-grid">
+              <div class="st-field st-span-2">
+                <label>Nombre del servicio</label>
+                <input type="text" [(ngModel)]="nuevoServicio.nombre" placeholder="Ej. Esmaltado semipermanente" />
+              </div>
+              <div class="st-field">
+                <label>Precio ($)</label>
+                <input type="number" min="0" [(ngModel)]="nuevoServicio.precio" placeholder="0" />
+              </div>
+              <div class="st-field">
+                <label>Duración (minutos)</label>
+                <input type="number" min="1" [(ngModel)]="nuevoServicio.duracion" placeholder="30" />
+              </div>
+              <div class="st-field st-span-2">
+                <label>Descripción</label>
+                <input type="text" [(ngModel)]="nuevoServicio.descripcion" placeholder="Detalle del servicio..." />
+              </div>
+              <div class="st-field st-span-2">
+                <label>Foto del servicio (opcional)</label>
+                <label class="st-drop"
+                       [class.dragging]="isDraggingServicio"
+                       (dragover)="onDragOver($event, 'servicio')"
+                       (dragleave)="onDragLeave($event, 'servicio')"
+                       (drop)="onDrop($event, 'servicio')">
+                  <input type="file" accept="image/*" class="st-file-input" (change)="onFileSeleccionado($event, 'servicio')" />
+                  <ng-container *ngIf="nuevoServicio.foto_url; else dropServicioVacio">
+                    <img class="st-drop-preview" [src]="nuevoServicio.foto_url" alt="Vista previa del servicio" />
+                    <span class="st-drop-hint">Hacé clic o arrastrá otra imagen para cambiarla</span>
+                  </ng-container>
+                  <ng-template #dropServicioVacio>
+                    <span class="st-drop-icon">＋</span>
+                    <span class="st-drop-hint">Arrastrá una imagen o hacé clic para elegirla</span>
+                  </ng-template>
+                </label>
+              </div>
             </div>
-            <div class="form-group">
-              <label>Duración (minutos)</label>
-              <input type="number" min="1" [(ngModel)]="nuevoServicio.duracion" placeholder="30" />
-            </div>
-            <div class="form-group full-width">
-              <label>Descripción</label>
-              <input type="text" [(ngModel)]="nuevoServicio.descripcion" placeholder="Detalle del servicio..." />
-            </div>
-            <div class="form-group full-width">
-              <label>Foto del servicio (opcional)</label>
-              <input type="file" accept="image/*" (change)="onFileSeleccionado($event, 'servicio')" />
-              <img *ngIf="nuevoServicio.foto_url" class="image-preview" [src]="nuevoServicio.foto_url" alt="Vista previa del servicio" />
+
+            <div class="st-card-foot">
+              <button type="button" class="btn-primary" (click)="guardarNuevoServicio()">Registrar servicio</button>
             </div>
           </div>
 
-          <button type="button" class="btn-primary mt-3" (click)="guardarNuevoServicio()">Registrar servicio</button>
+          <div class="st-card">
+            <div class="st-card-head">
+              <div>
+                <h4>Servicios registrados</h4>
+                <p>Editá la descripción y el precio, o eliminá un servicio.</p>
+              </div>
+              <span class="count-label">{{ listaServicios.length }}</span>
+            </div>
 
-          <hr class="divider" />
+            <div class="st-list">
+              <ng-container *ngFor="let s of listaServicios">
+                <div class="st-item" *ngIf="s && s.nombre" [class.editing]="servicioEditandoId === s.id">
+                  <div class="st-item-thumb">
+                    <img *ngIf="s.foto_url; else sinFotoServicio" [src]="s.foto_url" [alt]="s.nombre" />
+                    <ng-template #sinFotoServicio><span>{{ s.nombre.charAt(0).toUpperCase() }}</span></ng-template>
+                  </div>
 
-          <h3>Servicios registrados</h3>
-          <div class="table-container mt-2">
-            <table class="tabla-servicios">
-              <thead>
-                <tr>
-                  <th>Nombre</th>
-                  <th>Descripción</th>
-                  <th>Duración</th>
-                  <th>Precio</th>
-                  <th>Acciones</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr *ngFor="let s of listaServicios">
-                  <ng-container *ngIf="s && s.nombre">
-                    <td><strong>{{ s.nombre }}</strong></td>
-                    <td>
-                      <ng-container *ngIf="servicioEditandoId === s.id; else verDesc">
-                        <input type="text" [(ngModel)]="descripcionEditando" class="input-inline" />
-                      </ng-container>
-                      <ng-template #verDesc>{{ s.descripcion || '-' }}</ng-template>
-                    </td>
-                    <td>{{ s.duracion }} min</td>
-                    <td>
+                  <div class="st-item-body">
+                    <strong>{{ s.nombre }}</strong>
+
+                    <ng-container *ngIf="servicioEditandoId === s.id; else verDesc">
+                      <input type="text" [(ngModel)]="descripcionEditando" class="input-inline" placeholder="Descripción" />
+                    </ng-container>
+                    <ng-template #verDesc><p>{{ s.descripcion || 'Sin descripción' }}</p></ng-template>
+
+                    <div class="st-item-meta">
+                      <span class="st-chip">{{ s.duracion }} min</span>
                       <ng-container *ngIf="servicioEditandoId === s.id; else verPrecio">
                         <input type="number" [(ngModel)]="precioEditando" class="input-inline-sm" />
                       </ng-container>
-                      <ng-template #verPrecio>$ {{ s.precio || 0 }}</ng-template>
-                    </td>
-                    <td>
-                      <div class="acciones-turno">
-                        <button *ngIf="servicioEditandoId !== s.id" type="button" class="btn-sm btn-editar" (click)="iniciarEdicionServicio(s)">Editar</button>
-                        <button *ngIf="servicioEditandoId === s.id" type="button" class="btn-sm btn-finalizar" (click)="editarPrecioServicio(s)">Guardar</button>
-                        <button *ngIf="servicioEditandoId === s.id" type="button" class="btn-sm btn-neutro" (click)="cancelarEdicionServicio()">Volver</button>
-                        <button type="button" class="btn-sm btn-rechazar" (click)="eliminarServicio(s.id)">Eliminar</button>
-                      </div>
-                    </td>
-                  </ng-container>
-                </tr>
-                <tr *ngIf="listaServicios.length === 0">
-                  <td colspan="5" class="empty-table">No hay servicios registrados.</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </div>
+                      <ng-template #verPrecio><span class="st-price">$ {{ s.precio || 0 }}</span></ng-template>
+                    </div>
+                  </div>
 
-      <!-- BANNER Y LOGO -->
-      <div *ngIf="pestanaAjustes === 'branding'" class="tab-content">
-        <h3>Imagen del local</h3>
-        <p class="form-help">Podés pegar una URL o seleccionar una imagen desde tu computadora.</p>
+                  <div class="st-item-actions">
+                    <button *ngIf="servicioEditandoId !== s.id" type="button" class="btn-sm btn-editar" (click)="iniciarEdicionServicio(s)">Editar</button>
+                    <button *ngIf="servicioEditandoId === s.id" type="button" class="btn-sm btn-finalizar" (click)="editarPrecioServicio(s)">Guardar</button>
+                    <button *ngIf="servicioEditandoId === s.id" type="button" class="btn-sm btn-neutro" (click)="cancelarEdicionServicio()">Volver</button>
+                    <button type="button" class="btn-sm btn-rechazar" (click)="eliminarServicio(s.id)">Eliminar</button>
+                  </div>
+                </div>
+              </ng-container>
 
-        <div class="form-grid">
-          <div class="form-group full-width">
-            <label>URL del banner</label>
-            <input type="text" [(ngModel)]="datosLocal.banner_url" placeholder="https://..." />
-            <label class="file-label">O seleccionar banner</label>
-            <input type="file" accept="image/*" (change)="onFileSelectedBanner($event)" />
-            <img *ngIf="previewBanner || datosLocal.banner_url" class="image-preview banner-preview" [src]="previewBanner || datosLocal.banner_url" alt="Vista previa del banner" />
-          </div>
-
-          <div class="form-group full-width">
-            <label>URL del logo</label>
-            <input type="text" [(ngModel)]="datosLocal.logo_url" placeholder="https://..." />
-            <label class="file-label">O seleccionar logo</label>
-            <input type="file" accept="image/*" (change)="onFileSelectedLogo($event)" />
-            <img *ngIf="previewLogo || datosLocal.logo_url" class="image-preview logo-preview" [src]="previewLogo || datosLocal.logo_url" alt="Vista previa del logo" />
-          </div>
-        </div>
-      </div>
-
-      <!-- HORARIOS -->
-      <div *ngIf="pestanaAjustes === 'horarios'" class="tab-content">
-        <h3>Horario de atención</h3>
-        <div class="form-grid">
-          <div class="form-group">
-            <label>Hora de apertura</label>
-            <input type="time" [(ngModel)]="datosLocal.hora_apertura" />
-          </div>
-          <div class="form-group">
-            <label>Hora de cierre</label>
-            <input type="time" [(ngModel)]="datosLocal.hora_cierre" />
-          </div>
-          <div class="form-group">
-            <label>Inicio del descanso (opcional)</label>
-            <input type="time" [(ngModel)]="datosLocal.descanso_inicio" />
-          </div>
-          <div class="form-group">
-            <label>Fin del descanso (opcional)</label>
-            <input type="time" [(ngModel)]="datosLocal.descanso_fin" />
-          </div>
-        </div>
-      </div>
-
-      <!-- FERIADOS -->
-      <div *ngIf="pestanaAjustes === 'feriados'" class="tab-content">
-        <h3>Días de cierre habituales</h3>
-        <p class="form-help">Seleccioná los días en los que el local no atiende normalmente.</p>
-        <div class="days-checkbox-group">
-          <button
-            *ngFor="let dia of diasSemanaOpciones"
-            type="button"
-            class="btn-day"
-            [class.selected]="estaDiaCerrado(dia.num)"
-            (click)="toggleDiaCerrado(dia.num)">
-            {{ dia.nombre }}
-          </button>
-        </div>
-
-        <hr class="divider" />
-
-        <h3>Excepciones por fecha</h3>
-        <p class="form-help">Bloqueá una fecha puntual o configurá un horario especial.</p>
-
-        <div class="form-grid">
-          <div class="form-group">
-            <label>Fecha</label>
-            <input type="date" [(ngModel)]="fechaBloqueo" />
-          </div>
-          <div class="form-group">
-            <label>Motivo (opcional)</label>
-            <input type="text" [(ngModel)]="motivoBloqueo" placeholder="Ej. Feriado" />
-          </div>
-          <div class="form-group full-width checkbox-line">
-            <input type="checkbox" id="cerradoTotalExcepcion" [(ngModel)]="cerradoTotalExcepcion" />
-            <label for="cerradoTotalExcepcion">El local estará cerrado todo el día</label>
-          </div>
-          <ng-container *ngIf="!cerradoTotalExcepcion">
-            <div class="form-group">
-              <label>Hora de apertura</label>
-              <input type="time" [(ngModel)]="horaAperturaExcepcion" />
+              <div class="st-empty" *ngIf="listaServicios.length === 0">
+                <strong>Todavía no hay servicios</strong>
+                <span>Registrá el primero con el formulario de arriba.</span>
+              </div>
             </div>
-            <div class="form-group">
-              <label>Hora de cierre</label>
-              <input type="time" [(ngModel)]="horaCierreExcepcion" />
-            </div>
-          </ng-container>
-        </div>
-
-        <button type="button" class="btn-primary mt-3" (click)="guardarExcepcionFecha()">Guardar excepción</button>
-
-        <div class="exceptions-list" *ngIf="excepciones.length > 0">
-          <div class="exception-item" *ngFor="let excepcion of excepciones">
-            <div>
-              <strong>{{ formatearFechaLatina(excepcion.fecha) }}</strong>
-              <span>{{ excepcion.es_cerrado ? 'Cerrado todo el día' : excepcion.hora_apertura + ' a ' + excepcion.hora_cierre }}</span>
-              <small *ngIf="excepcion.motivo">{{ excepcion.motivo }}</small>
-            </div>
-            <button type="button" class="btn-sm btn-rechazar" (click)="eliminarExcepcionFecha(excepcion.fecha)">Eliminar</button>
           </div>
         </div>
-        <p *ngIf="excepciones.length === 0" class="form-help">Todavía no hay excepciones cargadas.</p>
-      </div>
-    </div>
 
-    <footer class="modal-footer">
-      <button type="button" class="btn-neutro" (click)="cerrarAjustes()">Cancelar</button>
-      <button type="button" class="btn-primary" (click)="guardarAjustes()">Guardar cambios</button>
-    </footer>
+        <!-- BANNER Y LOGO -->
+        <div *ngIf="pestanaAjustes === 'branding'" class="st-stack">
+          <div class="st-card">
+            <div class="st-card-head">
+              <div>
+                <h4>Vista previa</h4>
+                <p>Banner de fondo y logo de tu local.</p>
+              </div>
+            </div>
+
+            <div class="st-brand-preview">
+              <div class="st-banner">
+                <img *ngIf="previewBanner || datosLocal.banner_url; else sinBanner" [src]="previewBanner || datosLocal.banner_url" alt="Vista previa del banner" />
+                <ng-template #sinBanner><span>Sin banner</span></ng-template>
+              </div>
+              <div class="st-logo">
+                <img *ngIf="previewLogo || datosLocal.logo_url; else sinLogo" [src]="previewLogo || datosLocal.logo_url" alt="Vista previa del logo" />
+                <ng-template #sinLogo><span>Logo</span></ng-template>
+              </div>
+            </div>
+          </div>
+
+          <div class="st-card">
+            <div class="st-card-head">
+              <div>
+                <h4>Banner</h4>
+                <p>Pegá una URL o seleccioná una imagen de tu computadora.</p>
+              </div>
+            </div>
+            <div class="st-grid">
+              <div class="st-field st-span-2">
+                <label>URL del banner</label>
+                <input type="text" [(ngModel)]="datosLocal.banner_url" placeholder="https://..." />
+              </div>
+              <div class="st-field st-span-2">
+                <label class="st-drop"
+                       [class.dragging]="isDraggingBanner"
+                       (dragover)="onDragOverBanner($event)"
+                       (dragleave)="onDragLeaveBanner($event)"
+                       (drop)="onDropBanner($event)">
+                  <input type="file" accept="image/*" class="st-file-input" (change)="onFileSelectedBanner($event)" />
+                  <span class="st-drop-icon">＋</span>
+                  <span class="st-drop-hint">Arrastrá el banner o hacé clic para elegirlo</span>
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <div class="st-card">
+            <div class="st-card-head">
+              <div>
+                <h4>Logo</h4>
+                <p>Se muestra en forma circular.</p>
+              </div>
+            </div>
+            <div class="st-grid">
+              <div class="st-field st-span-2">
+                <label>URL del logo</label>
+                <input type="text" [(ngModel)]="datosLocal.logo_url" placeholder="https://..." />
+              </div>
+              <div class="st-field st-span-2">
+                <label class="st-drop"
+                       [class.dragging]="isDraggingLogo"
+                       (dragover)="onDragOverLogo($event)"
+                       (dragleave)="onDragLeaveLogo($event)"
+                       (drop)="onDropLogo($event)">
+                  <input type="file" accept="image/*" class="st-file-input" (change)="onFileSelectedLogo($event)" />
+                  <span class="st-drop-icon">＋</span>
+                  <span class="st-drop-hint">Arrastrá el logo o hacé clic para elegirlo</span>
+                </label>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- HORARIOS -->
+        <div *ngIf="pestanaAjustes === 'horarios'" class="st-stack">
+          <div class="st-card">
+            <div class="st-card-head">
+              <div>
+                <h4>Horario de atención</h4>
+                <p>Desde que abrís hasta que cerrás.</p>
+              </div>
+            </div>
+            <div class="st-grid">
+              <div class="st-field">
+                <label>Hora de apertura</label>
+                <input type="time" [(ngModel)]="datosLocal.hora_apertura" />
+              </div>
+              <div class="st-field">
+                <label>Hora de cierre</label>
+                <input type="time" [(ngModel)]="datosLocal.hora_cierre" />
+              </div>
+            </div>
+          </div>
+
+          <div class="st-card">
+            <div class="st-card-head">
+              <div>
+                <h4>Descanso</h4>
+                <p>Opcional. Completá inicio y fin, o dejá ambos vacíos.</p>
+              </div>
+            </div>
+            <div class="st-grid">
+              <div class="st-field">
+                <label>Inicio del descanso</label>
+                <input type="time" [(ngModel)]="datosLocal.descanso_inicio" />
+              </div>
+              <div class="st-field">
+                <label>Fin del descanso</label>
+                <input type="time" [(ngModel)]="datosLocal.descanso_fin" />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- DÍAS DE CIERRE -->
+        <div *ngIf="pestanaAjustes === 'feriados'" class="st-stack">
+          <div class="st-card">
+            <div class="st-card-head">
+              <div>
+                <h4>Días de cierre habituales</h4>
+                <p>Seleccioná los días en los que el local no atiende normalmente.</p>
+              </div>
+            </div>
+            <div class="days-checkbox-group">
+              <button
+                *ngFor="let dia of diasSemanaOpciones"
+                type="button"
+                class="btn-day"
+                [class.selected]="estaDiaCerrado(dia.num)"
+                (click)="toggleDiaCerrado(dia.num)">
+                {{ dia.nombre }}
+              </button>
+            </div>
+          </div>
+
+          <div class="st-card">
+            <div class="st-card-head">
+              <div>
+                <h4>Excepciones por fecha</h4>
+                <p>Bloqueá una fecha puntual o configurá un horario especial.</p>
+              </div>
+            </div>
+
+            <div class="st-grid">
+              <div class="st-field">
+                <label>Fecha</label>
+                <input type="date" [(ngModel)]="fechaBloqueo" />
+              </div>
+              <div class="st-field">
+                <label>Motivo (opcional)</label>
+                <input type="text" [(ngModel)]="motivoBloqueo" placeholder="Ej. Feriado" />
+              </div>
+
+              <div class="st-field st-span-2">
+                <label class="st-check">
+                  <input type="checkbox" [(ngModel)]="cerradoTotalExcepcion" />
+                  <span>El local estará cerrado todo el día</span>
+                </label>
+              </div>
+
+              <ng-container *ngIf="!cerradoTotalExcepcion">
+                <div class="st-field">
+                  <label>Hora de apertura</label>
+                  <input type="time" [(ngModel)]="horaAperturaExcepcion" />
+                </div>
+                <div class="st-field">
+                  <label>Hora de cierre</label>
+                  <input type="time" [(ngModel)]="horaCierreExcepcion" />
+                </div>
+              </ng-container>
+            </div>
+
+            <div class="st-card-foot">
+              <button type="button" class="btn-primary" (click)="guardarExcepcionFecha()">Guardar excepción</button>
+            </div>
+          </div>
+
+          <div class="st-card">
+            <div class="st-card-head">
+              <div>
+                <h4>Excepciones cargadas</h4>
+                <p>Próximas fechas con horario especial o cierre.</p>
+              </div>
+              <span class="count-label">{{ excepciones.length }}</span>
+            </div>
+
+            <div class="exceptions-list st-exceptions" *ngIf="excepciones.length > 0">
+              <div class="exception-item" *ngFor="let excepcion of excepciones">
+                <div>
+                  <strong>{{ formatearFechaLatina(excepcion.fecha) }}</strong>
+                  <span>{{ excepcion.es_cerrado ? 'Cerrado todo el día' : excepcion.hora_apertura + ' a ' + excepcion.hora_cierre }}</span>
+                  <small *ngIf="excepcion.motivo">{{ excepcion.motivo }}</small>
+                </div>
+                <button type="button" class="btn-sm btn-rechazar" (click)="eliminarExcepcionFecha(excepcion.fecha)">Eliminar</button>
+              </div>
+            </div>
+
+            <div class="st-empty" *ngIf="excepciones.length === 0">
+              <strong>Todavía no hay excepciones</strong>
+              <span>Las fechas que bloquees van a aparecer acá.</span>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <footer class="st-footer">
+        <span class="st-hint">
+          <ng-container *ngIf="pestanaAjustes === 'servicios'">Cada servicio se guarda con su propio botón.</ng-container>
+          <ng-container *ngIf="pestanaAjustes === 'branding'">Guardá para aplicar el banner y el logo.</ng-container>
+          <ng-container *ngIf="pestanaAjustes === 'horarios'">Guardá para aplicar el nuevo horario.</ng-container>
+          <ng-container *ngIf="pestanaAjustes === 'feriados'">Los días habituales se guardan acá; las excepciones, con su botón.</ng-container>
+        </span>
+        <div class="st-footer-actions">
+          <button type="button" class="btn-neutro" (click)="cerrarAjustes()">Cancelar</button>
+          <button type="button" class="btn-primary" (click)="guardarAjustes()">Guardar cambios</button>
+        </div>
+      </footer>
+    </section>
   </div>
 </div>
 

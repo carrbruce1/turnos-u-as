@@ -1,224 +1,275 @@
-
 <div class="app">
 
   <!-- FONDO (banner del local) -->
-  <div class="bg" [style.backgroundImage]="'linear-gradient(180deg, rgba(58,32,38,0.70), rgba(58,32,38,0.88)), url(' + obtenerUrlBanner() + ')'"></div>
+  <div class="bg" [style.backgroundImage]="'linear-gradient(180deg, rgba(8,8,10,0.80), rgba(8,8,10,0.96)), url(' + obtenerUrlBanner() + ')'"></div>
 
-  <!-- HEADER -->
-  <header class="hero">
-    <div class="hero-inner">
+  <!-- BARRA SUPERIOR -->
+  <header class="topbar">
+    <div class="topbar-inner">
       <div class="logo-ring">
         <img [src]="localData?.logo_url || ''" [alt]="localData?.nombre || 'Logo'">
       </div>
-      <h1 class="hero-title">{{ obtenerNombreLocal() }}</h1>
-      <p class="hero-sub"><span class="orn">✦</span> Reservá tu turno online <span class="orn">✦</span></p>
+      <div class="brand">
+        <h1 class="brand-name">{{ obtenerNombreLocal() }}</h1>
+        <p class="brand-sub">Reservá tu turno online</p>
+      </div>
     </div>
   </header>
 
   <main class="main">
 
-    <!-- WIZARD -->
+    <!-- RESERVA -->
     @if (!mostrarModal) {
-      <section class="card">
+      <div class="booking">
 
-        <!-- STEPPER -->
-        <div class="stepper">
-          <div class="step" [class.active]="pasoActual === 1" [class.done]="pasoActual > 1">
-            <div class="step-dot">@if (pasoActual > 1) { ✓ } @else { 1 }</div>
-            <span class="step-label">Servicio</span>
+        <!-- WIZARD -->
+        <section class="card wizard">
+
+          <!-- STEPPER -->
+          <div class="stepper">
+            <div class="step" [class.active]="pasoActual === 1" [class.done]="pasoActual > 1">
+              <div class="step-dot">@if (pasoActual > 1) { ✓ } @else { 1 }</div>
+              <span class="step-label">Servicio</span>
+            </div>
+            <div class="step-line" [class.done]="pasoActual > 1"></div>
+
+            <div class="step" [class.active]="pasoActual === 2" [class.done]="pasoActual > 2">
+              <div class="step-dot">@if (pasoActual > 2) { ✓ } @else { 2 }</div>
+              <span class="step-label">Detalles</span>
+            </div>
+            <div class="step-line" [class.done]="pasoActual > 2"></div>
+
+            <div class="step" [class.active]="pasoActual === 3" [class.done]="pasoActual > 3">
+              <div class="step-dot">@if (pasoActual > 3) { ✓ } @else { 3 }</div>
+              <span class="step-label">Horario</span>
+            </div>
+            <div class="step-line" [class.done]="pasoActual > 3"></div>
+
+            <div class="step" [class.active]="pasoActual === 4">
+              <div class="step-dot">4</div>
+              <span class="step-label">Datos</span>
+            </div>
           </div>
-          <div class="step-line" [class.done]="pasoActual > 1"></div>
 
-          <div class="step" [class.active]="pasoActual === 2" [class.done]="pasoActual > 2">
-            <div class="step-dot">@if (pasoActual > 2) { ✓ } @else { 2 }</div>
-            <span class="step-label">Detalles</span>
-          </div>
-          <div class="step-line" [class.done]="pasoActual > 2"></div>
+          <form [formGroup]="reservaForm" (ngSubmit)="onSubmit()">
 
-          <div class="step" [class.active]="pasoActual === 3" [class.done]="pasoActual > 3">
-            <div class="step-dot">@if (pasoActual > 3) { ✓ } @else { 3 }</div>
-            <span class="step-label">Horario</span>
-          </div>
-          <div class="step-line" [class.done]="pasoActual > 3"></div>
+            <!-- PASO 1: SERVICIO -->
+            @if (pasoActual === 1) {
+              <div class="pane">
+                <div class="pane-head">
+                  <h2>Elegí tu servicio</h2>
+                  <p>Tocá la opción que quieras para continuar</p>
+                </div>
 
-          <div class="step" [class.active]="pasoActual === 4">
-            <div class="step-dot">4</div>
-            <span class="step-label">Datos</span>
-          </div>
-        </div>
-
-        <form [formGroup]="reservaForm" (ngSubmit)="onSubmit()">
-
-          <!-- PASO 1: SERVICIO -->
-          @if (pasoActual === 1) {
-            <div class="pane">
-              <div class="pane-head">
-                <h2>Elegí tu servicio</h2>
-                <p>Tocá la opción que quieras para continuar</p>
-              </div>
-
-              <div class="servicios">
-                @for (srv of listaServicios; track srv.id) {
-                  <div class="servicio" [class.sel]="f('servicio')?.value === srv.nombre" (click)="seleccionarServicio(srv.nombre)">
-                    @if (srv.foto_url) {
-                      <div class="servicio-img">
-                        <img [src]="srv.foto_url" [alt]="srv.nombre" loading="lazy">
-                      </div>
-                    }
-                    <div class="servicio-info">
-                      <strong>{{ srv.nombre }}</strong>
-                      @if (srv.descripcion) {
-                        <span class="servicio-desc">{{ srv.descripcion }}</span>
+                <div class="servicios">
+                  @for (srv of listaServicios; track srv.id) {
+                    <div class="servicio" role="button" tabindex="0"
+                         [class.sel]="f('servicio')?.value === srv.nombre"
+                         (click)="seleccionarServicio(srv.nombre)"
+                         (keydown.enter)="seleccionarServicio(srv.nombre)">
+                      @if (srv.foto_url) {
+                        <div class="servicio-img">
+                          <img [src]="srv.foto_url" [alt]="srv.nombre" loading="lazy">
+                        </div>
                       }
-                      <div class="servicio-meta">
-                        <small>{{ srv.duracion }} min</small>
-                        <span class="servicio-precio">${{ srv.precio }}</span>
+                      <div class="servicio-info">
+                        <strong>{{ srv.nombre }}</strong>
+                        @if (srv.descripcion) {
+                          <span class="servicio-desc">{{ srv.descripcion }}</span>
+                        }
+                        <div class="servicio-meta">
+                          <small>{{ srv.duracion }} min</small>
+                          <span class="servicio-precio">${{ srv.precio }}</span>
+                        </div>
                       </div>
+                      <span class="servicio-check" aria-hidden="true">✓</span>
                     </div>
-                  </div>
-                } @empty {
-                  <p class="empty">No hay servicios disponibles en este momento.</p>
-                }
-              </div>
+                  } @empty {
+                    <p class="empty">No hay servicios disponibles en este momento.</p>
+                  }
+                </div>
 
-              <div class="actions end">
-                <button type="button" class="btn btn-primary" [disabled]="!f('servicio')?.value" (click)="siguientePaso()">Siguiente →</button>
-              </div>
-            </div>
-          }
-
-          <!-- PASO 2: DETALLES / OBSERVACIONES -->
-          @if (pasoActual === 2) {
-            <div class="pane">
-              <div class="pane-head">
-                <h2>¿Algo para tener en cuenta?</h2>
-                <p>Es opcional. Si no tenés nada para aclarar, continuá.</p>
-              </div>
-
-              <div class="chips">
-                <button type="button" class="chip" (click)="agregarNota('Quiero un diseño específico: ')">Diseño específico</button>
-                <button type="button" class="chip" (click)="agregarNota('Tengo una patología: ')">Patología</button>
-                <button type="button" class="chip" (click)="agregarNota('Tengo una uña rota o quebrada. ')">Uña rota</button>
-              </div>
-
-              <div class="field">
-                <label for="notas">Observaciones <span class="opt">(opcional)</span></label>
-                <textarea
-                  id="notas"
-                  formControlName="notas"
-                  rows="4"
-                  maxlength="300"
-                  placeholder="Ej: Quiero un diseño con flores, o tengo una uña quebrada en la mano derecha"></textarea>
-                <span class="contador">{{ f('notas')?.value?.length || 0 }}/300</span>
-              </div>
-
-              <div class="actions between">
-                <button type="button" class="btn btn-ghost" (click)="pasoAnterior()">← Volver</button>
-                <button type="button" class="btn btn-primary" (click)="siguientePaso()">Continuar →</button>
-              </div>
-            </div>
-          }
-
-          <!-- PASO 3: FECHA Y HORA -->
-          @if (pasoActual === 3) {
-            <div class="pane">
-              <div class="pane-head">
-                <h2>Día y horario</h2>
-                <p>Elegí el momento que mejor te quede</p>
-              </div>
-
-              <div class="week-nav">
-                <span class="mes">{{ nombreMesActual }}</span>
-                <div class="nav-btns">
-                  <button type="button" class="nav-btn" aria-label="Semana anterior" (click)="cambiarSemana(-1)">‹</button>
-                  <button type="button" class="nav-btn" aria-label="Semana siguiente" (click)="cambiarSemana(1)">›</button>
+                <div class="actions end">
+                  <button type="button" class="btn btn-primary" [disabled]="!f('servicio')?.value" (click)="siguientePaso()">Siguiente →</button>
                 </div>
               </div>
+            }
 
-              <div class="week">
-                @for (col of diasSemanaVista; track $index) {
-                  <div class="dia" [class.cerrado]="col.cerrado" [class.sel]="col.fechaStr === fechaSeleccionadaStr">
-                    <div class="dia-head">
-                      <span class="dia-nombre">{{ col.nombreDia }}</span>
-                      <span class="dia-num">{{ col.numeroDia }}</span>
-                    </div>
+            <!-- PASO 2: DETALLES / OBSERVACIONES -->
+            @if (pasoActual === 2) {
+              <div class="pane">
+                <div class="pane-head">
+                  <h2>¿Algo para tener en cuenta?</h2>
+                  <p>Es opcional. Si no tenés nada para aclarar, continuá.</p>
+                </div>
 
-                    <div class="slots">
-                      @if (col.cerrado) {
-                        <span class="badge-cerrado">Cerrado</span>
-                      } @else {
-                        @for (slot of col.horarios; track $index) {
-                          @if (slot.ocupado) {
-                            <span class="slot taken">{{ slot.hora }}</span>
-                          } @else {
-                            <button type="button" class="slot"
-                              [class.sel]="col.fechaStr === fechaSeleccionadaStr && slot.hora === horaSeleccionada"
-                              (click)="seleccionarSlot(col.fechaStr, slot.hora)">
-                              {{ slot.hora }}
-                            </button>
+                <div class="chips">
+                  <button type="button" class="chip" (click)="agregarNota('Quiero un diseño específico: ')">Diseño específico</button>
+                  <button type="button" class="chip" (click)="agregarNota('Tengo una patología: ')">Patología</button>
+                  <button type="button" class="chip" (click)="agregarNota('Tengo una uña rota o quebrada. ')">Uña rota</button>
+                </div>
+
+                <div class="field">
+                  <label for="notas">Observaciones <span class="opt">(opcional)</span></label>
+                  <textarea
+                    id="notas"
+                    formControlName="notas"
+                    rows="4"
+                    maxlength="300"
+                    placeholder="Ej: Quiero un diseño con flores, o tengo una uña quebrada en la mano derecha"></textarea>
+                  <span class="contador">{{ f('notas')?.value?.length || 0 }}/300</span>
+                </div>
+
+                <div class="actions between">
+                  <button type="button" class="btn btn-ghost" (click)="pasoAnterior()">← Volver</button>
+                  <button type="button" class="btn btn-primary" (click)="siguientePaso()">Continuar →</button>
+                </div>
+              </div>
+            }
+
+            <!-- PASO 3: FECHA Y HORA -->
+            @if (pasoActual === 3) {
+              <div class="pane">
+                <div class="pane-head">
+                  <h2>Día y horario</h2>
+                  <p>Elegí el momento que mejor te quede</p>
+                </div>
+
+                <div class="week-nav">
+                  <span class="mes">{{ nombreMesActual }}</span>
+                  <div class="nav-btns">
+                    <button type="button" class="nav-btn" aria-label="Semana anterior" (click)="cambiarSemana(-1)">‹</button>
+                    <button type="button" class="nav-btn" aria-label="Semana siguiente" (click)="cambiarSemana(1)">›</button>
+                  </div>
+                </div>
+
+                <div class="week">
+                  @for (col of diasSemanaVista; track $index) {
+                    <div class="dia" [class.cerrado]="col.cerrado" [class.sel]="col.fechaStr === fechaSeleccionadaStr">
+                      <div class="dia-head">
+                        <span class="dia-nombre">{{ col.nombreDia }}</span>
+                        <span class="dia-num">{{ col.numeroDia }}</span>
+                      </div>
+
+                      <div class="slots">
+                        @if (col.cerrado) {
+                          <span class="badge-cerrado">Cerrado</span>
+                        } @else {
+                          @for (slot of col.horarios; track $index) {
+                            @if (slot.ocupado) {
+                              <span class="slot taken">{{ slot.hora }}</span>
+                            } @else {
+                              <button type="button" class="slot"
+                                [class.sel]="col.fechaStr === fechaSeleccionadaStr && slot.hora === horaSeleccionada"
+                                (click)="seleccionarSlot(col.fechaStr, slot.hora)">
+                                {{ slot.hora }}
+                              </button>
+                            }
                           }
                         }
-                      }
+                      </div>
                     </div>
+                  }
+                </div>
+
+                <div class="actions between">
+                  <button type="button" class="btn btn-ghost" (click)="pasoAnterior()">← Volver</button>
+                  <button type="button" class="btn btn-primary" [disabled]="!fechaSeleccionadaStr || !horaSeleccionada" (click)="siguientePaso()">Siguiente →</button>
+                </div>
+              </div>
+            }
+
+            <!-- PASO 4: DATOS PERSONALES -->
+            @if (pasoActual === 4) {
+              <div class="pane">
+                <div class="pane-head">
+                  <h2>Tus datos</h2>
+                  <p>Un último paso para confirmar tu turno</p>
+                </div>
+
+                <div class="fields">
+                  <div class="field">
+                    <label for="nombre">Nombre</label>
+                    <input type="text" id="nombre" formControlName="nombre" placeholder="Ej: Camila" autocomplete="given-name">
+                    @if (f('nombre')?.invalid && f('nombre')?.touched) {
+                      <span class="error">Ingresá un nombre válido (mínimo 2 caracteres).</span>
+                    }
                   </div>
-                }
-              </div>
 
-              <div class="actions between">
-                <button type="button" class="btn btn-ghost" (click)="pasoAnterior()">← Volver</button>
-                <button type="button" class="btn btn-primary" [disabled]="!fechaSeleccionadaStr || !horaSeleccionada" (click)="siguientePaso()">Siguiente →</button>
+                  <div class="field">
+                    <label for="apellido">Apellido</label>
+                    <input type="text" id="apellido" formControlName="apellido" placeholder="Ej: Pérez" autocomplete="family-name">
+                    @if (f('apellido')?.invalid && f('apellido')?.touched) {
+                      <span class="error">Ingresá un apellido válido (mínimo 2 caracteres).</span>
+                    }
+                  </div>
+
+                  <div class="field">
+                    <label for="telefono">Teléfono / WhatsApp</label>
+                    <input type="tel" id="telefono" formControlName="telefono" placeholder="Ej: 11 1234 5678" autocomplete="tel">
+                    @if (f('telefono')?.invalid && f('telefono')?.touched) {
+                      <span class="error">Ingresá un teléfono válido.</span>
+                    }
+                  </div>
+                </div>
+
+                <div class="resumen resumen-mobile">
+                  <div class="resumen-row"><span>Servicio</span><strong>{{ f('servicio')?.value }}</strong></div>
+                  <div class="resumen-row"><span>Fecha y hora</span><strong>{{ formatearFechaLarga(fechaSeleccionadaStr) }} · {{ horaSeleccionada }} hs</strong></div>
+                </div>
+
+                <div class="actions between">
+                  <button type="button" class="btn btn-ghost" (click)="pasoAnterior()">← Volver</button>
+                  <button type="submit" class="btn btn-confirm" [disabled]="cargando || reservaForm.invalid || !fechaSeleccionadaStr || !horaSeleccionada">Confirmar reserva</button>
+                </div>
               </div>
+            }
+
+          </form>
+        </section>
+
+        <!-- RESUMEN LATERAL -->
+        <aside class="summary">
+          <h3 class="summary-title">Tu reserva</h3>
+
+          <div class="summary-list">
+            <div class="summary-row" [class.filled]="f('servicio')?.value">
+              <span>Servicio</span>
+              <strong>{{ f('servicio')?.value || 'Sin elegir' }}</strong>
             </div>
+            <div class="summary-row" [class.filled]="fechaSeleccionadaStr">
+              <span>Fecha</span>
+              <strong>{{ fechaSeleccionadaStr ? formatearFechaLarga(fechaSeleccionadaStr) : 'Sin elegir' }}</strong>
+            </div>
+            <div class="summary-row" [class.filled]="horaSeleccionada">
+              <span>Hora</span>
+              <strong>{{ horaSeleccionada ? horaSeleccionada + ' hs' : 'Sin elegir' }}</strong>
+            </div>
+          </div>
+
+          @for (srv of listaServicios; track srv.id) {
+            @if (srv.nombre === f('servicio')?.value) {
+              <div class="summary-total">
+                <div>
+                  <span>Duración</span>
+                  <strong>{{ srv.duracion }} min</strong>
+                </div>
+                <div>
+                  <span>Total</span>
+                  <strong class="price">${{ srv.precio }}</strong>
+                </div>
+              </div>
+            }
           }
 
-          <!-- PASO 4: DATOS PERSONALES -->
-          @if (pasoActual === 4) {
-            <div class="pane">
-              <div class="pane-head">
-                <h2>Tus datos</h2>
-                <p>Un último paso para confirmar tu turno</p>
-              </div>
-
-              <div class="fields">
-                <div class="field">
-                  <label for="nombre">Nombre</label>
-                  <input type="text" id="nombre" formControlName="nombre" placeholder="Ej: Camila" autocomplete="given-name">
-                  @if (f('nombre')?.invalid && f('nombre')?.touched) {
-                    <span class="error">Ingresá un nombre válido (mínimo 2 caracteres).</span>
-                  }
-                </div>
-
-                <div class="field">
-                  <label for="apellido">Apellido</label>
-                  <input type="text" id="apellido" formControlName="apellido" placeholder="Ej: Pérez" autocomplete="family-name">
-                  @if (f('apellido')?.invalid && f('apellido')?.touched) {
-                    <span class="error">Ingresá un apellido válido (mínimo 2 caracteres).</span>
-                  }
-                </div>
-
-                <div class="field">
-                  <label for="telefono">Teléfono / WhatsApp</label>
-                  <input type="tel" id="telefono" formControlName="telefono" placeholder="Ej: 11 1234 5678" autocomplete="tel">
-                  @if (f('telefono')?.invalid && f('telefono')?.touched) {
-                    <span class="error">Ingresá un teléfono válido.</span>
-                  }
-                </div>
-              </div>
-
-              <div class="resumen">
-                <div class="resumen-row"><span>Servicio</span><strong>{{ f('servicio')?.value }}</strong></div>
-                <div class="resumen-row"><span>Fecha y hora</span><strong>{{ formatearFechaLarga(fechaSeleccionadaStr) }} · {{ horaSeleccionada }} hs</strong></div>
-              </div>
-
-              <div class="actions between">
-                <button type="button" class="btn btn-ghost" (click)="pasoAnterior()">← Volver</button>
-                <button type="submit" class="btn btn-confirm" [disabled]="cargando || reservaForm.invalid || !fechaSeleccionadaStr || !horaSeleccionada">Confirmar reserva</button>
-              </div>
-            </div>
+          @if (localData?.wapp_url) {
+            <a class="summary-help" [href]="localData.wapp_url" target="_blank" rel="noopener noreferrer">
+              ¿Dudas? Escribinos por WhatsApp
+            </a>
           }
+        </aside>
 
-        </form>
-      </section>
+      </div>
     }
 
     <!-- MODAL DE ESTADO -->
@@ -266,6 +317,10 @@
   <!-- FOOTER -->
   <footer class="footer">
     <div class="footer-inner">
+      <div class="footer-brand">
+        <h3>{{ obtenerNombreLocal() }}</h3>
+        <p>Desarrollado por <span>BC Studio</span></p>
+      </div>
       <div class="social">
         @if (localData?.wapp_url) {
           <a [href]="localData.wapp_url" target="_blank" rel="noopener noreferrer" aria-label="WhatsApp">
@@ -277,10 +332,6 @@
             <img src="/iconos/logo-insta.png" alt="Instagram">
           </a>
         }
-      </div>
-      <div class="footer-brand">
-        <h3>{{ obtenerNombreLocal() }}</h3>
-        <p>Desarrollado por <span>BC Studio</span></p>
       </div>
     </div>
   </footer>
