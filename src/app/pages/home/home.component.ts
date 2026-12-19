@@ -54,7 +54,7 @@ export class HomeComponent implements OnInit, OnDestroy {
   localData: any = null;
   localId: number = 1;
   cargandoLocal = false;
-  localBloqueado = false;
+  localBloqueado = false; // true si el local está suspendido o con la suscripción vencida
 
   listaServicios: Servicio[] = [];
   diasCerradosLocal: number[] = [];
@@ -157,6 +157,7 @@ export class HomeComponent implements OnInit, OnDestroy {
   async cargarDatosDeSupabase(identifier: string | number) {
     try {
       this.cargandoLocal = true;
+      this.localBloqueado = false;
 
       const data = await this.supabaseService.obtenerLocalPorSlug(identifier);
 
@@ -166,6 +167,12 @@ export class HomeComponent implements OnInit, OnDestroy {
       }
 
       this.aplicarDatosLocal(data);
+
+      // Si el local está suspendido o vencido no se muestra el formulario de reservas
+      this.localBloqueado = !(await this.supabaseService.localHabilitado(this.localId));
+      if (this.localBloqueado) {
+        return;
+      }
 
       await Promise.all([
         this.cargarServiciosDelLocal(),
@@ -197,19 +204,27 @@ export class HomeComponent implements OnInit, OnDestroy {
   }
 
   async cargarServiciosDelLocal() {
-  try {
-    const { data, error } = await this.supabaseService.obtenerServiciosPorLocal(this.localId);
+    try {
+      const { data, error } = await this.supabaseService.obtenerServiciosPorLocal(this.localId);
 
-    if (!error && data) {
-      this.listaServicios = [...data].sort(
-        (a, b) => Number(a.precio) - Number(b.precio)
-      );
+      if (error) {
+        console.error('[servicios] Error al pedir los servicios del local', this.localId, error);
+        return;
+      }
+
+      // Línea de diagnóstico: se puede borrar cuando todo ande bien
+      console.log('[servicios] local', this.localId, '->', data?.length ?? 0, 'servicios');
+
+      if (data) {
+        this.listaServicios = [...data].sort(
+          (a, b) => Number(a.precio) - Number(b.precio)
+        );
+      }
+
+    } catch (err) {
+      console.error('Error al obtener servicios:', err);
     }
-
-  } catch (err) {
-    console.error('Error al obtener servicios:', err);
   }
-}
 
   suscribirACambiosLocal() {
     this.localSubscription = this.supabaseService.escucharCambiosLocal(this.localId, async () => {
@@ -571,7 +586,13 @@ export class HomeComponent implements OnInit, OnDestroy {
 
     } catch (err: any) {
       console.error('Error al guardar reservas:', err?.message || err);
-      this.tipoModal = 'error';
+
+      if (String(err?.message || '').includes('LOCAL_NO_DISPONIBLE')) {
+        // El local fue suspendido o venció mientras la persona reservaba
+        this.localBloqueado = true;
+      } else {
+        this.tipoModal = 'error';
+      }
     } finally {
       this.cargando = false;
       this.cdr.detectChanges();

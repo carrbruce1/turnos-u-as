@@ -474,6 +474,14 @@ export class SupabaseService {
     });
   }
 
+  async localHabilitado(localId: number | string): Promise<boolean> {
+  const { data, error } = await this.supabase.rpc('local_habilitado', {
+    p_local_id: Number(localId)
+  });
+  if (error) { console.error('Error al verificar el local:', error); return true; }
+  return data === true;
+}
+
   async crearLocalPropio(nombre: string, slugSugerido?: string | null) {
     return await this.supabase.rpc('crear_local_propio', {
       p_nombre: nombre,
