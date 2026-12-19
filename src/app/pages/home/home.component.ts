@@ -54,6 +54,7 @@ export class HomeComponent implements OnInit, OnDestroy {
   localData: any = null;
   localId: number = 1;
   cargandoLocal = false;
+  localBloqueado = false;
 
   listaServicios: Servicio[] = [];
   diasCerradosLocal: number[] = [];

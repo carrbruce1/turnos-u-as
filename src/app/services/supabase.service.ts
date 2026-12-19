@@ -68,7 +68,8 @@ export class SupabaseService {
   }
 
   async obtenerLocalPorSlug(identifier: string | number) {
-    const esNumero = !isNaN(Number(identifier));
+    // Solo se considera ID si es un número entero puro; cualquier otra cosa es un slug
+    const esNumero = /^\d+$/.test(String(identifier).trim());
     const columna = esNumero ? 'id' : 'slug';
 
     const { data, error } = await this.supabase
@@ -163,6 +164,14 @@ export class SupabaseService {
       .eq('id', id);
   }
 
+  // --- RESERVAS ---
+
+  /**
+   * Inserta una reserva directamente en la tabla.
+   * La página pública ya NO la usa (usa crearReservaPublica). Queda para uso del
+   * personal logueado; cuando se cierre el acceso público a "reservas" dejará de
+   * funcionar para clientes sin sesión.
+   */
   async crearReserva(reservaData: any) {
     return await this.supabase
       .from('reservas')
@@ -218,6 +227,45 @@ export class SupabaseService {
       .eq('id', id);
   }
 
+  // --- PÁGINA PÚBLICA DE RESERVAS ---
+
+  /**
+   * Horarios ocupados de un local: devuelve solo { fecha, hora }.
+   * No incluye nombres ni teléfonos de clientes.
+   */
+  async obtenerHorariosOcupados(localId: number) {
+    return await this.supabase.rpc('horarios_ocupados', {
+      p_local_id: localId
+    });
+  }
+
+  /**
+   * Crea una reserva desde la página pública. La base valida: servicio real del local,
+   * fecha futura, local activo y que el horario no esté ocupado (error "HORARIO_OCUPADO").
+   * Devuelve el id de la reserva creada.
+   */
+  async crearReservaPublica(datos: {
+    localId: number;
+    nombre: string;
+    telefono: string;
+    servicio: string;
+    fecha: string;   // YYYY-MM-DD
+    hora: string;    // HH:MM
+    notas?: string | null;
+  }) {
+    return await this.supabase.rpc('crear_reserva_publica', {
+      p_local_id: datos.localId,
+      p_nombre: datos.nombre,
+      p_telefono: datos.telefono,
+      p_servicio: datos.servicio,
+      p_fecha: datos.fecha,
+      p_hora: datos.hora,
+      p_notas: datos.notas ?? null
+    });
+  }
+
+  // --- SESIÓN Y PERFIL ---
+
   async login(email: string, password: string) {
     return await this.supabase.auth.signInWithPassword({
       email,
@@ -253,23 +301,49 @@ export class SupabaseService {
     return await this.supabase.auth.signOut();
   }
 
-  async obtenerEmpleados() {
-    return await this.supabase
+  // --- EMPLEADOS ---
+
+  /**
+   * Lista empleados. Si pasás localId, trae solo los de ese local
+   * (sin el parámetro funciona igual que antes).
+   */
+  async obtenerEmpleados(localId?: number | string) {
+    let consulta = this.supabase
       .from('perfiles')
       .select('id, nombre, rol, local_id')
       .eq('rol', 'empleado');
+
+    if (localId !== undefined && localId !== null) {
+      consulta = consulta.eq('local_id', localId);
+    }
+
+    return await consulta;
   }
 
-  async crearNuevoEmpleado(datos: { nombre: string; email: string; password?: string; rol: string; local_id?: number }) {
+  /**
+   * Crea la cuenta de un empleado.
+   * Si no se pasa password, se genera una temporal aleatoria (ya no existe el "123456")
+   * y se devuelve en `passwordTemporal` para que puedas mostrársela al dueño.
+   */
+  async crearNuevoEmpleado(datos: {
+    nombre: string;
+    email: string;
+    password?: string;
+    rol: string;
+    local_id?: number;
+  }): Promise<{ error: any; passwordTemporal?: string }> {
     const tempSupabase = createClient(
       environment.supabaseUrl,
       environment.supabaseKey,
       { auth: { persistSession: false } }
     );
 
+    const passwordTemporal = datos.password ? undefined : this.generarPasswordTemporal();
+    const passwordFinal = datos.password || passwordTemporal!;
+
     const { data: authData, error: authError } = await tempSupabase.auth.signUp({
       email: datos.email.trim(),
-      password: datos.password || '123456'
+      password: passwordFinal
     });
 
     if (authError) return { error: authError };
@@ -286,11 +360,20 @@ export class SupabaseService {
           }
         ]);
 
-      return { error: profileError };
+      return { error: profileError, passwordTemporal };
     }
 
     return { error: new Error('No se pudo crear el usuario') };
   }
+
+  private generarPasswordTemporal(longitud = 12): string {
+    const alfabeto = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
+    const bytes = new Uint32Array(longitud);
+    crypto.getRandomValues(bytes);
+    return Array.from(bytes, b => alfabeto[b % alfabeto.length]).join('');
+  }
+
+  // --- ARCHIVOS ---
 
   async subirImagen(file: File, folder: string = 'banners', bucket: string = 'barberia-media'): Promise<string | null> {
     try {
@@ -327,12 +410,74 @@ export class SupabaseService {
     });
   }
 
-  // --- MÉTODO DE REGISTRO DE USUARIOS ---
+  // --- SUPERADMIN ---
+
+  // Todos los locales con usuarios, reservas y último pago (una sola consulta)
+  async superadminResumen() {
+    return await this.supabase.rpc('superadmin_resumen');
+  }
+
+  // Registra un pago y extiende la suscripción del local
+  async superadminRegistrarPago(params: {
+    localId: number;
+    monto: number;
+    dias: number;
+    metodo?: string | null;
+    notas?: string | null;
+    guardarPlan?: boolean;
+  }) {
+    return await this.supabase.rpc('superadmin_registrar_pago', {
+      p_local_id: params.localId,
+      p_monto: params.monto,
+      p_dias: params.dias,
+      p_metodo: params.metodo ?? null,
+      p_notas: params.notas ?? null,
+      p_guardar_plan: params.guardarPlan ?? false
+    });
+  }
+
+  // Suspende o reactiva un local
+  async superadminSetActivo(localId: number, activo: boolean) {
+    return await this.supabase.rpc('superadmin_set_activo', {
+      p_local_id: localId,
+      p_activo: activo
+    });
+  }
+
+  // Últimos pagos de un local
+  async superadminPagosPorLocal(localId: number) {
+    return await this.supabase
+      .from('pagos')
+      .select('*')
+      .eq('local_id', localId)
+      .order('fecha_pago', { ascending: false })
+      .order('id', { ascending: false })
+      .limit(20);
+  }
+
+  async superadminPagosDesde(fechaDesde: string) {
+    return await this.supabase
+      .from('pagos')
+      .select('monto, fecha_pago')
+      .gte('fecha_pago', fechaDesde);
+  }
+
+  async esSuperadmin() {
+    return await this.supabase.rpc('es_superadmin');
+  }
+
   async signUpUser(email: string, password: string, options?: { data?: object }) {
     return await this.supabase.auth.signUp({
       email,
       password,
       options
+    });
+  }
+
+  async crearLocalPropio(nombre: string, slugSugerido?: string | null) {
+    return await this.supabase.rpc('crear_local_propio', {
+      p_nombre: nombre,
+      p_slug: slugSugerido ?? null
     });
   }
 }

@@ -5,6 +5,7 @@ import { LoginComponent } from './pages/login/login.component';
 import { RegistroComponent } from './pages/registro/registro.component';
 import { SuperAdminComponent } from './pages/super-admin/super-admin.component';
 import { authGuard } from './guards/auth-guard';
+import { cuentaActivaGuard } from './guards/cuenta-activa-guard';
 
 export const routes: Routes = [
   {
@@ -20,7 +21,7 @@ export const routes: Routes = [
   {
     path: 'admin',
     component: AdminComponent,
-    canActivate: [authGuard],
+    canActivate: [authGuard, cuentaActivaGuard],
   },
 
   {
@@ -29,11 +30,6 @@ export const routes: Routes = [
     canActivate: [authGuard],
   },
 
-  {
-    path: 'login',
-    redirectTo: 'login',
-    pathMatch: 'full',
-  },
   {
     path: 'home/:id',
     component: HomeComponent,

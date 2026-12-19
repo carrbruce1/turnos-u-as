@@ -1,8 +1,8 @@
 import { Component, OnInit, ChangeDetectorRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule, FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router } from '@angular/router';
-import { SupabaseService } from '../../services/supabase.service'; 
+import { ActivatedRoute, Router } from '@angular/router';
+import { SupabaseService } from '../../services/supabase.service';
 
 @Component({
   selector: 'app-login',
@@ -14,7 +14,6 @@ import { SupabaseService } from '../../services/supabase.service';
 export class LoginComponent implements OnInit {
   loginForm!: FormGroup;
   cargando = false;
-  private readonly EMAIL_SUPER_ADMIN = 'brucecarr1290@gmail.com';
 
   // Estados para modales / mensajes
   mostrarModal = false;
@@ -22,9 +21,13 @@ export class LoginComponent implements OnInit {
   errorLogin = '';
   emailRecuperacion = '';
 
+  private readonly MSG_SUSPENDIDA =
+    'Tu cuenta está suspendida. Contactá a soporte para reactivarla.';
+
   constructor(
     private fb: FormBuilder,
     private router: Router,
+    private route: ActivatedRoute,
     private supabaseSvc: SupabaseService,
     private cdr: ChangeDetectorRef // Inyectamos para asegurar la actualización de vistas
   ) {}
@@ -37,6 +40,13 @@ export class LoginComponent implements OnInit {
       password: ['', [Validators.required, Validators.minLength(6)]],
       recordarme: [!!emailGuardado]
     });
+
+    // Llegan acá desde el guard o desde el panel cuando el local fue suspendido
+    if (this.route.snapshot.queryParamMap.get('motivo') === 'suspendida') {
+      this.errorLogin = this.MSG_SUSPENDIDA;
+      this.tipoModal = 'error';
+      this.mostrarModal = true;
+    }
   }
 
   // Helper para validación corta en HTML
@@ -70,17 +80,32 @@ export class LoginComponent implements OnInit {
         throw res.error;
       }
 
+      // 1) ¿Es superadmin? Lo decide la base de datos, no el email del código.
+      const { data: esSuper } = await this.supabaseSvc.esSuperadmin();
+      let destino = '/superAdmin';
+
+      if (esSuper !== true) {
+        destino = '/admin';
+
+        // 2) Si su local está suspendido, no entra.
+        const perfil = await this.supabaseSvc.obtenerPerfilUsuario();
+
+        if (perfil && perfil.local_id !== null && perfil.local_id !== undefined) {
+          const local = await this.supabaseSvc.obtenerLocalPorId(Number(perfil.local_id));
+
+          if (local && local.activo === false) {
+            await this.supabaseSvc.logout();
+            throw new Error('CUENTA_SUSPENDIDA');
+          }
+        }
+      }
+
       this.tipoModal = 'exito';
-      this.cdr.detectChanges(); 
+      this.cdr.detectChanges();
 
       setTimeout(() => {
         this.cerrarModal();
-
-        if (email.trim().toLowerCase() === this.EMAIL_SUPER_ADMIN.trim().toLowerCase()) {
-          this.router.navigate(['/superAdmin']);
-        } else {
-          this.router.navigate(['/admin']);
-        }
+        this.router.navigate([destino]);
       }, 1500);
 
     } catch (err: any) {
@@ -95,7 +120,9 @@ export class LoginComponent implements OnInit {
 
   private obtenerMensajeError(msg: string): string {
     if (!msg) return 'Ocurrió un error inesperado. Por favor reintentá.';
-    
+
+    if (msg === 'CUENTA_SUSPENDIDA') return this.MSG_SUSPENDIDA;
+
     const lower = msg.toLowerCase();
     if (lower.includes('invalid login credentials') || lower.includes('invalid_grant')) {
       return 'El correo o la contraseña son incorrectos. Verificá tus datos.';

@@ -1,112 +1,358 @@
 @if (cargando) {
   <div class="loader-overlay">
     <div class="spinner"></div>
-    <p>Verificando credenciales de Super-Admin...</p>
+    <p>Verificando credenciales de Super-Admin…</p>
+  </div>
+} @else if (sinAcceso) {
+  <div class="loader-overlay">
+    <div class="status-icon warn">✕</div>
+    <h2>Sin acceso al panel</h2>
+    <p>{{ mensajeAcceso }}</p>
+    <button type="button" class="btn-primary" (click)="cerrarSesion()">Volver al login</button>
   </div>
 } @else {
-  <div class="super-admin-layout">
-    
-    <!-- BARRA LATERAL / SIDEBAR -->
+  <div class="sa-layout">
+
+    <!-- ===================== SIDEBAR ===================== -->
     <aside class="sidebar">
       <div class="brand">
-        <span class="orn">✦</span>
-        <h2>SaaS Control</h2>
-        <span class="badge-super">Super Admin</span>
+        <div class="brand-logo">✦</div>
+        <div class="brand-info">
+          <h2>SaaS Control</h2>
+          <p>Super Admin</p>
+        </div>
       </div>
 
-      <div class="admin-info">
-        <p class="label">Conectado como:</p>
-        <p class="email">{{ usuarioEmail }}</p>
+      <div class="user-card">
+        <span class="user-avatar">{{ inicial(usuarioEmail) }}</span>
+        <div class="user-text">
+          <small>Conectado como</small>
+          <strong>{{ usuarioEmail }}</strong>
+        </div>
       </div>
 
-      <nav class="nav-menu">
-        <a class="nav-item active">
-          <span>🏢</span> Locales Registrados
-        </a>
-      </nav>
+      <div>
+        <p class="menu-label">GESTIÓN</p>
+        <nav class="menu">
+          <a class="menu-item active">
+            <span class="menu-icon">▦</span>
+            Suscripciones
+            @if (estadisticas.impagos + estadisticas.porVencer > 0) {
+              <span class="menu-count">{{ estadisticas.impagos + estadisticas.porVencer }}</span>
+            }
+          </a>
+        </nav>
+      </div>
 
       <div class="sidebar-footer">
-        <button class="btn-logout" (click)="cerrarSesion()">Cerrar Sesión</button>
+        <p class="sidebar-footer-text"><span class="status-dot"></span> Sistema en línea</p>
+        <button type="button" class="btn-logout" (click)="cerrarSesion()">Cerrar sesión</button>
       </div>
     </aside>
 
-    <!-- CONTENIDO PRINCIPAL -->
-    <main class="main-content">
-      <header class="content-header">
+    <!-- ===================== CONTENIDO ===================== -->
+    <main class="content">
+
+      <header class="page-header">
         <div>
-          <h1>Panel General de la Plataforma</h1>
-          <p>Monitoreo global de negocios, comercios y métricas del SaaS.</p>
+          <span class="eyebrow">PLATAFORMA</span>
+          <h1>Suscripciones y locales</h1>
+          <p>Quién usa el sistema, cuántos días le quedan y quién pagó.</p>
         </div>
+        <button type="button" class="btn-refresh" [disabled]="actualizando" (click)="actualizar()">
+          <span class="refresh-icon" [class.girando]="actualizando">↻</span>
+          {{ actualizando ? 'Actualizando…' : 'Actualizar' }}
+        </button>
       </header>
 
-      <!-- TARJETAS DE ESTADÍSTICAS -->
-      <div class="stats-grid">
-        <div class="stat-card">
-          <span class="stat-icon">🏬</span>
+      @if (error) {
+        <div class="alert-error">{{ error }}</div>
+      }
+
+      <!-- ===== ESTADÍSTICAS ===== -->
+      <section class="quick-stats">
+        <div class="quick-stat">
+          <span class="stat-icon stat-lima">▦</span>
           <div>
-            <h3>Total de Locales</h3>
-            <p class="stat-value">{{ estadisticas.totalLocales }}</p>
+            <span class="stat-label">Locales</span>
+            <strong>{{ estadisticas.totalLocales }}</strong>
+            <small>{{ estadisticas.localesActivos }} activos</small>
           </div>
         </div>
 
-        <div class="stat-card">
-          <span class="stat-icon">👥</span>
+        <div class="quick-stat">
+          <span class="stat-icon stat-lilac">◉</span>
           <div>
-            <h3>Usuarios / Perfiles</h3>
-            <p class="stat-value">{{ estadisticas.totalUsuarios }}</p>
+            <span class="stat-label">Usuarios</span>
+            <strong>{{ estadisticas.totalUsuarios }}</strong>
+            <small>dueños y empleados</small>
           </div>
         </div>
 
-        <div class="stat-card">
-          <span class="stat-icon">📅</span>
+        <div class="quick-stat">
+          <span class="stat-icon stat-blue">▤</span>
           <div>
-            <h3>Reservas Totales</h3>
-            <p class="stat-value">{{ estadisticas.totalReservas }}</p>
+            <span class="stat-label">Reservas</span>
+            <strong>{{ estadisticas.totalReservas }}</strong>
+            <small>{{ estadisticas.reservasMes }} este mes</small>
           </div>
         </div>
-      </div>
 
-      <!-- TABLA DE LOCALES REGISTRADOS -->
-      <section class="table-section">
-        <div class="section-title">
-          <h2>Negocios Activos en el Sistema</h2>
-          <span class="count-badge">{{ locales.length }} locales</span>
+        <div class="quick-stat">
+          <span class="stat-icon stat-yellow">⏳</span>
+          <div>
+            <span class="stat-label">Por vencer</span>
+            <strong>{{ estadisticas.porVencer }}</strong>
+            <small>en 7 días o menos</small>
+          </div>
+        </div>
+
+        <div class="quick-stat">
+          <span class="stat-icon stat-red">!</span>
+          <div>
+            <span class="stat-label">Sin pagar</span>
+            <strong>{{ estadisticas.impagos }}</strong>
+            <small>vencidos o sin suscripción</small>
+          </div>
+        </div>
+
+        <div class="quick-stat">
+          <span class="stat-icon stat-green">$</span>
+          <div>
+            <span class="stat-label">Ingresos del mes</span>
+            <strong class="monto">{{ moneda(estadisticas.ingresosMes) }}</strong>
+            <small>pagos registrados</small>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== TABLA ===== -->
+      <section class="section-card">
+        <div class="card-heading">
+          <h2>Negocios en el sistema</h2>
+          <span class="count-label">{{ localesFiltrados.length }} de {{ filas.length }}</span>
+        </div>
+
+        <div class="filter-bar">
+          <label class="search-box">
+            <span>⌕</span>
+            <input type="text" [(ngModel)]="busqueda" placeholder="Buscar por nombre o enlace…">
+          </label>
+
+          <div class="btn-group-filter">
+            <button type="button" [class.active]="filtro === 'todos'" (click)="setFiltro('todos')">Todos <em>{{ contar('todos') }}</em></button>
+            <button type="button" [class.active]="filtro === 'al_dia'" (click)="setFiltro('al_dia')">Al día <em>{{ contar('al_dia') }}</em></button>
+            <button type="button" [class.active]="filtro === 'por_vencer'" (click)="setFiltro('por_vencer')">Por vencer <em>{{ contar('por_vencer') }}</em></button>
+            <button type="button" [class.active]="filtro === 'impagos'" (click)="setFiltro('impagos')">Sin pagar <em>{{ contar('impagos') }}</em></button>
+            <button type="button" [class.active]="filtro === 'suspendido'" (click)="setFiltro('suspendido')">Suspendidos <em>{{ contar('suspendido') }}</em></button>
+          </div>
         </div>
 
         <div class="table-container">
           <table>
             <thead>
               <tr>
-                <th>ID</th>
-                <th>Nombre del Local</th>
-                <th>Slug (Enlace)</th>
-                <th>Fecha de Creación</th>
+                <th>Local</th>
+                <th>Estado</th>
+                <th>Suscripción</th>
+                <th>Último pago</th>
+                <th>Usuarios</th>
+                <th>Reservas</th>
+                <th>Acciones</th>
               </tr>
             </thead>
             <tbody>
-              @for (local of locales; track local.id) {
-                <tr>
-                  <td>#{{ local.id }}</td>
-                  <td>
-                    <div class="local-name-cell">
-                      <strong>{{ local.nombre }}</strong>
+              @for (f of localesFiltrados; track f.id) {
+                <tr [class]="'fila ' + f.estado">
+
+                  <td data-label="Local">
+                    <div class="local-cell">
+                      <span class="local-avatar">{{ inicial(f.nombre) }}</span>
+                      <div>
+                        <strong>{{ f.nombre }}</strong>
+                        <code class="slug-tag">{{ f.urlPublica }}</code>
+                      </div>
                     </div>
                   </td>
-                  <td>
-                    <code class="slug-tag">/{{ local.slug }}</code>
+
+                  <td data-label="Estado">
+                    <span [class]="'badge ' + f.estado">{{ etiquetaEstado(f.estado) }}</span>
                   </td>
-                  <td>{{ local.created_at | date:'mediumDate' }}</td>
+
+                  <td data-label="Suscripción">
+                    <div class="sub-cell">
+                      @if (f.vence) {
+                        <strong>Vence {{ f.vence | date:'dd/MM/yyyy' }}</strong>
+                        <div class="bar-track"><div class="bar-fill" [style.width.%]="f.porcentaje"></div></div>
+                      }
+                      <span class="sub-dias">{{ textoDias(f) }}</span>
+                    </div>
+                  </td>
+
+                  <td data-label="Último pago">
+                    @if (f.ultimoPagoFecha) {
+                      <div class="pago-cell">
+                        <strong>{{ moneda(f.ultimoPagoMonto) }}</strong>
+                        <span>{{ f.ultimoPagoFecha | date:'dd/MM/yyyy' }}</span>
+                      </div>
+                    } @else {
+                      <span class="nunca">Nunca pagó</span>
+                    }
+                  </td>
+
+                  <td data-label="Usuarios">{{ f.usuarios }}</td>
+
+                  <td data-label="Reservas">
+                    <div class="pago-cell">
+                      <strong>{{ f.reservasMes }} <small>este mes</small></strong>
+                      <span>{{ f.reservasTotal }} en total</span>
+                    </div>
+                  </td>
+
+                  <td data-label="Acciones">
+                    <div class="acciones">
+                      <button type="button" class="btn-sm btn-pagar" (click)="abrirPago(f)">Registrar pago</button>
+                      <button type="button" class="btn-sm btn-neutro" [class.btn-peligro]="f.activo" (click)="pedirCambioActivo(f)">
+                        {{ f.activo ? 'Suspender' : 'Reactivar' }}
+                      </button>
+                      <a class="btn-sm btn-neutro" [href]="f.urlPublica" target="_blank" rel="noopener noreferrer">Ver</a>
+                    </div>
+                  </td>
                 </tr>
               } @empty {
-                <tr>
-                  <td colspan="4" class="empty-state">No hay locales registrados todavía.</td>
+                <tr class="fila-vacia">
+                  <td colspan="7">
+                    <div class="empty-state">
+                      <span>✦</span>
+                      <strong>No hay locales para mostrar</strong>
+                      <p>Probá con otro filtro o búsqueda.</p>
+                    </div>
+                  </td>
                 </tr>
               }
             </tbody>
           </table>
         </div>
       </section>
-    </main>
 
+    </main>
   </div>
+
+  <!-- ===================== MODAL: REGISTRAR PAGO ===================== -->
+  @if (localPago) {
+    <div class="modal-overlay" (click)="cerrarPago()">
+      <div class="modal-card" (click)="$event.stopPropagation()">
+
+        <div class="modal-header">
+          <div>
+            <h2>Registrar pago</h2>
+            <p class="modal-sub">{{ localPago.nombre }} · <span [class]="'estado-txt ' + localPago.estado">{{ etiquetaEstado(localPago.estado) }}</span></p>
+          </div>
+          <button type="button" class="btn-close" aria-label="Cerrar" (click)="cerrarPago()">×</button>
+        </div>
+
+        <div class="modal-body">
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="monto">Monto cobrado ($)</label>
+              <input id="monto" type="number" min="0" step="1" [(ngModel)]="formPago.monto">
+            </div>
+
+            <div class="form-group">
+              <label for="dias">Días que se suman</label>
+              <input id="dias" type="number" min="1" step="1" [(ngModel)]="formPago.dias">
+            </div>
+
+            <div class="form-group">
+              <label for="metodo">Método de pago</label>
+              <select id="metodo" [(ngModel)]="formPago.metodo">
+                @for (m of metodosPago; track m) {
+                  <option [value]="m">{{ m }}</option>
+                }
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label for="notas">Nota (opcional)</label>
+              <input id="notas" type="text" maxlength="120" [(ngModel)]="formPago.notas" placeholder="Ej: Mes de enero">
+            </div>
+          </div>
+
+          <label class="check-line">
+            <input type="checkbox" [(ngModel)]="formPago.guardarPlan">
+            Usar este monto como precio mensual de este local
+          </label>
+
+          @if (nuevoVencimiento) {
+            <div class="preview-vence">
+              <span>Nuevo vencimiento</span>
+              <strong>{{ nuevoVencimiento | date:'dd/MM/yyyy' }}</strong>
+            </div>
+          }
+
+          @if (errorPago) {
+            <p class="error-msg">{{ errorPago }}</p>
+          }
+
+          <div class="historial">
+            <h3>Últimos pagos</h3>
+            @if (cargandoHistorial) {
+              <p class="historial-vacio">Cargando…</p>
+            } @else if (historialPagos.length === 0) {
+              <p class="historial-vacio">Todavía no hay pagos registrados.</p>
+            } @else {
+              <ul>
+                @for (p of historialPagos; track p.id) {
+                  <li>
+                    <div>
+                      <strong>{{ moneda(p.monto) }}</strong>
+                      <span>{{ p.metodo || '—' }}@if (p.notas) { · {{ p.notas }} }</span>
+                    </div>
+                    <small>{{ p.fecha_pago | date:'dd/MM/yyyy' }}</small>
+                  </li>
+                }
+              </ul>
+            }
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn-neutro-lg" [disabled]="guardando" (click)="cerrarPago()">Cancelar</button>
+          <button type="button" class="btn-primary" [disabled]="guardando" (click)="confirmarPago()">
+            {{ guardando ? 'Guardando…' : 'Confirmar pago' }}
+          </button>
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- ===================== MODAL: SUSPENDER / REACTIVAR ===================== -->
+  @if (localEstado) {
+    <div class="modal-overlay" (click)="cerrarCambioActivo()">
+      <div class="modal-card modal-sm" (click)="$event.stopPropagation()">
+        <div class="status-icon" [class.warn]="localEstado.activo" [class.ok]="!localEstado.activo">
+          {{ localEstado.activo ? '⏸' : '▶' }}
+        </div>
+        <h2>{{ localEstado.activo ? '¿Suspender este local?' : '¿Reactivar este local?' }}</h2>
+        <p class="modal-sub center">
+          @if (localEstado.activo) {
+            <strong>{{ localEstado.nombre }}</strong> quedará bloqueado: sus clientes no podrán reservar y su equipo no podrá usar el panel. Podés reactivarlo cuando quieras.
+          } @else {
+            <strong>{{ localEstado.nombre }}</strong> volverá a figurar como activo.
+          }
+        </p>
+        <div class="modal-footer sm">
+          <button type="button" class="btn-neutro-lg" [disabled]="guardando" (click)="cerrarCambioActivo()">Cancelar</button>
+          <button type="button" [class]="localEstado.activo ? 'btn-danger' : 'btn-primary'" [disabled]="guardando" (click)="confirmarCambioActivo()">
+            {{ guardando ? 'Guardando…' : (localEstado.activo ? 'Suspender' : 'Reactivar') }}
+          </button>
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- ===================== AVISO ===================== -->
+  @if (mensaje) {
+    <div class="toast" [class.error]="mensajeEsError" role="status">{{ mensaje }}</div>
+  }
 }

@@ -153,6 +153,7 @@ export class AdminComponent implements OnInit, OnDestroy {
   horaCierreExcepcion = '';
 
   private reservasSubscription: RealtimeChannel | null = null;
+  private localSubscription: RealtimeChannel | null = null;
 
   // ---------------------------------------------------------
   // INFORMES Y ESTADÍSTICAS
@@ -322,6 +323,7 @@ export class AdminComponent implements OnInit, OnDestroy {
     }
 
     this.suscribirACambiosRealtime();
+    this.suscribirACambiosLocal();
     this.cdr.detectChanges();
   }
 
@@ -330,12 +332,39 @@ export class AdminComponent implements OnInit, OnDestroy {
       this.supabaseService.removerCanal(this.reservasSubscription);
       this.reservasSubscription = null;
     }
+
+    if (this.localSubscription) {
+      this.supabaseService.removerCanal(this.localSubscription);
+      this.localSubscription = null;
+    }
   }
 
   suscribirACambiosRealtime(): void {
     this.reservasSubscription =
       this.supabaseService.escucharCambiosReservas(async () => {
         await this.cargarTurnos();
+      });
+  }
+
+  // Si el superadmin suspende este local mientras alguien está conectado,
+  // se lo saca del panel en el momento.
+  private suscribirACambiosLocal(): void {
+    if (this.localIdUsuario === null) return;
+
+    const localId = this.localIdUsuario;
+
+    this.localSubscription =
+      this.supabaseService.escucharCambiosLocal(localId, async () => {
+        const local = await this.supabaseService.obtenerLocalPorId(localId);
+
+        if (local && local.activo === false) {
+          await this.supabaseService.removerTodosLosCanales();
+          await this.supabaseService.logout();
+          localStorage.removeItem('usuario_nombre');
+          await this.router.navigate(['/login'], {
+            queryParams: { motivo: 'suspendida' }
+          });
+        }
       });
   }
 

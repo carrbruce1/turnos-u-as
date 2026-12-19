@@ -18,6 +18,21 @@
 
   <main class="main">
 
+    <!-- LOCAL SUSPENDIDO -->
+    @if (localData?.activo === false) {
+      <section class="card status">
+        <div class="status-body">
+          <div class="status-icon bad">⏸</div>
+          <h2>Reservas no disponibles</h2>
+          <p class="status-text">Este local no está tomando reservas online por el momento.</p>
+          @if (localData?.wapp_url) {
+            <a class="btn btn-primary block" [href]="localData.wapp_url" target="_blank" rel="noopener noreferrer">Contactar por WhatsApp</a>
+          }
+        </div>
+      </section>
+    } @else {
+
+
     <!-- RESERVA -->
     @if (!mostrarModal) {
       <div class="booking">
@@ -312,6 +327,9 @@
       </section>
     }
 
+  
+    }
+
   </main>
 
   <!-- FOOTER -->
@@ -336,4 +354,4 @@
     </div>
   </footer>
 
-</div>
+</div>  
