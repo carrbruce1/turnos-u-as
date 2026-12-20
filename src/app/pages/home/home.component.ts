@@ -33,6 +33,9 @@ interface ExcepcionHorario {
   hora_cierre?: string | null;
 }
 
+// Cada cuánto se vuelven a pedir los horarios ocupados (la página pública ya no recibe realtime)
+const REFRESCO_HORARIOS_MS = 30000;
+
 @Component({
   selector: 'app-reserva',
   standalone: true,
@@ -84,10 +87,12 @@ export class HomeComponent implements OnInit, OnDestroy {
   diasSemanaVista: DiaSemanaVista[] = [];
   nombreMesActual = '';
 
+  // Horarios ocupados del local: solo { fecha, hora }, sin datos personales
   reservasExistentes: any[] = [];
 
   private reservasSubscription: RealtimeChannel | null = null;
   private localSubscription: RealtimeChannel | null = null;
+  private refrescoTimer: any = null;
 
   reservaForm: FormGroup = this.fb.group({
     nombre: ['', [Validators.required, Validators.minLength(2)]],
@@ -104,11 +109,14 @@ export class HomeComponent implements OnInit, OnDestroy {
       const slugOrId = params.get('slug') || params.get('id') || '1';
       this.actualizarNombreMes();
       await this.cargarDatosDeSupabase(slugOrId);
+      this.iniciarRefrescoPeriodico();
       this.cdr.detectChanges();
     });
   }
 
   ngOnDestroy() {
+    this.detenerRefrescoPeriodico();
+
     if (this.reservasSubscription) {
       this.supabaseService.removerCanal(this.reservasSubscription);
     }
@@ -123,6 +131,12 @@ export class HomeComponent implements OnInit, OnDestroy {
   siguientePaso(): void {
     if (this.pasoActual < this.totalPasos) {
       this.pasoActual++;
+
+      // Al entrar a elegir horario, se traen los horarios más recientes
+      if (this.pasoActual === 3) {
+        void this.refrescarHorarios();
+      }
+
       this.cdr.detectChanges();
     }
   }
@@ -212,9 +226,6 @@ export class HomeComponent implements OnInit, OnDestroy {
         return;
       }
 
-      // Línea de diagnóstico: se puede borrar cuando todo ande bien
-      console.log('[servicios] local', this.localId, '->', data?.length ?? 0, 'servicios');
-
       if (data) {
         this.listaServicios = [...data].sort(
           (a, b) => Number(a.precio) - Number(b.precio)
@@ -232,6 +243,8 @@ export class HomeComponent implements OnInit, OnDestroy {
         const data = await this.supabaseService.obtenerLocalPorId(this.localId);
         if (data) {
           this.aplicarDatosLocal(data);
+          // Si lo suspendieron o venció mientras alguien miraba la página, se bloquea en el momento
+          this.localBloqueado = !(await this.supabaseService.localHabilitado(this.localId));
           this.construirVistaSemanal();
           this.cdr.detectChanges();
         }
@@ -295,32 +308,51 @@ export class HomeComponent implements OnInit, OnDestroy {
     this.siguientePaso();
   }
 
+  // Si el usuario no está logueado, la base no emite eventos de reservas (por privacidad),
+  // por eso además se refrescan los horarios cada tanto. Si hay sesión, esto sigue sirviendo.
   suscribirACambiosRealtime() {
     this.reservasSubscription = this.supabaseService.escucharCambiosReservas(async () => {
-      await this.cargarReservasDesdeSupabase();
-      this.construirVistaSemanal();
-      this.cdr.detectChanges();
+      await this.refrescarHorarios();
     });
+  }
+
+  private iniciarRefrescoPeriodico(): void {
+    this.detenerRefrescoPeriodico();
+
+    this.refrescoTimer = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      if (this.mostrarModal || this.cargando) return;
+      void this.refrescarHorarios();
+    }, REFRESCO_HORARIOS_MS);
+  }
+
+  private detenerRefrescoPeriodico(): void {
+    if (this.refrescoTimer) {
+      clearInterval(this.refrescoTimer);
+      this.refrescoTimer = null;
+    }
+  }
+
+  async refrescarHorarios(): Promise<void> {
+    await this.cargarReservasDesdeSupabase();
+    this.construirVistaSemanal();
+    this.cdr.detectChanges();
   }
 
   f(campo: string) {
     return this.reservaForm.get(campo);
   }
 
+  // Trae solo { fecha, hora } de los turnos ocupados (sin nombres ni teléfonos)
   async cargarReservasDesdeSupabase() {
     try {
-      const res = await this.supabaseService.obtenerReservasPorLocal(this.localId);
-      const data = res.data;
-      const error = res.error;
+      const { data, error } = await this.supabaseService.obtenerHorariosOcupados(this.localId);
 
       if (!error && data) {
-        this.reservasExistentes = data.filter((r: any) => {
-          const est = r.estado ? String(r.estado).toLowerCase().trim() : '';
-          return est !== 'cancelado' && est !== 'rechazado';
-        });
+        this.reservasExistentes = data as any[];
       }
     } catch (err) {
-      console.error('Error al cargar reservas:', err);
+      console.error('Error al cargar horarios ocupados:', err);
     }
   }
 
@@ -534,19 +566,19 @@ export class HomeComponent implements OnInit, OnDestroy {
     const servicioSeleccionado = this.listaServicios.find(srv => srv.nombre === val.servicio);
     const precioServicio = servicioSeleccionado?.precio ?? 0;
 
-    const nuevaReserva = {
-      local_id: this.localId,
-      nombre_cliente: nombreCompleto,
-      telefono_cliente: val.telefono,
-      servicio: val.servicio,
-      notas: (val.notas || '').trim() || null, // columna "notas" de reservas
-      fecha: val.fecha,
-      hora: val.hora,
-      estado: 'pendiente'
+    const datosReserva = {
+      localId: this.localId,
+      nombre: nombreCompleto,
+      telefono: String(val.telefono).trim(),
+      servicio: val.servicio as string,
+      fecha: val.fecha as string,
+      hora: val.hora as string,
+      notas: (val.notas || '').trim() || null
     };
 
     try {
-      const promesaCrear = this.supabaseService.crearReserva(nuevaReserva);
+      // La base valida todo (servicio real, fecha futura, local activo, horario libre)
+      const promesaCrear = this.supabaseService.crearReservaPublica(datosReserva);
 
       const timeout = new Promise((_, reject) =>
         setTimeout(() => reject(new Error('Timeout de red')), 8000)
@@ -563,10 +595,10 @@ export class HomeComponent implements OnInit, OnDestroy {
       this.tipoModal = 'exito';
 
       this.resumenReservaModal = {
-        nombre_cliente: nuevaReserva.nombre_cliente,
-        servicio: nuevaReserva.servicio,
-        fechaFormateada: this.formatearFechaLarga(nuevaReserva.fecha),
-        hora: nuevaReserva.hora,
+        nombre_cliente: datosReserva.nombre,
+        servicio: datosReserva.servicio,
+        fechaFormateada: this.formatearFechaLarga(datosReserva.fecha),
+        hora: datosReserva.hora,
         precio: precioServicio
       };
 
@@ -587,11 +619,25 @@ export class HomeComponent implements OnInit, OnDestroy {
     } catch (err: any) {
       console.error('Error al guardar reservas:', err?.message || err);
 
-      if (String(err?.message || '').includes('LOCAL_NO_DISPONIBLE')) {
+      const mensaje = String(err?.message || '');
+      const localNoDisponible =
+        mensaje.includes('LOCAL_NO_DISPONIBLE') || mensaje.includes('no está tomando reservas');
+
+      if (localNoDisponible) {
         // El local fue suspendido o venció mientras la persona reservaba
         this.localBloqueado = true;
+        this.mostrarModal = false;
       } else {
         this.tipoModal = 'error';
+
+        // Si alguien ganó de mano con ese horario, se actualiza la grilla y se deselecciona
+        if (mensaje.includes('HORARIO_OCUPADO')) {
+          this.horaSeleccionada = null;
+          this.reservaForm.patchValue({ hora: '' });
+        }
+
+        await this.cargarReservasDesdeSupabase();
+        this.construirVistaSemanal();
       }
     } finally {
       this.cargando = false;

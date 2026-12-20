@@ -101,6 +101,24 @@ export class SupabaseService {
     return data;
   }
 
+  /**
+   * ¿El local puede recibir reservas? (activo y con la suscripción al día).
+   * Si la consulta falla se devuelve true: de todos modos la base rechaza la reserva
+   * si el local no está habilitado, así que nunca queda "colado".
+   */
+  async localHabilitado(localId: number | string): Promise<boolean> {
+    const { data, error } = await this.supabase.rpc('local_habilitado', {
+      p_local_id: Number(localId)
+    });
+
+    if (error) {
+      console.error('Error al verificar si el local está habilitado:', error);
+      return true;
+    }
+
+    return data === true;
+  }
+
   async actualizarLocal(localId: string | number, datos: Partial<{
     banner_url: string;
     logo_url: string;
@@ -321,56 +339,52 @@ export class SupabaseService {
   }
 
   /**
-   * Crea la cuenta de un empleado.
-   * Si no se pasa password, se genera una temporal aleatoria (ya no existe el "123456")
-   * y se devuelve en `passwordTemporal` para que puedas mostrársela al dueño.
+   * Crea la cuenta de un empleado en el local de quien la pide.
+   * Lo hace una función del servidor ("crear-empleado") porque crear usuarios requiere
+   * permisos de administración que el navegador no debe tener. El servidor verifica que
+   * quien llama sea dueño del local, y el empleado siempre queda con rol "empleado".
+   *
+   * - password: si no la pasás, el servidor genera una temporal aleatoria y la devuelve
+   *   en `passwordTemporal` para que se la muestres al dueño (ya no existe el "123456").
+   * - rol: se ignora (se mantiene en la firma para no romper llamadas existentes).
+   * - local_id: solo lo respeta el servidor si quien llama es superadmin.
    */
   async crearNuevoEmpleado(datos: {
     nombre: string;
     email: string;
     password?: string;
-    rol: string;
+    rol?: string;
     local_id?: number;
-  }): Promise<{ error: any; passwordTemporal?: string }> {
-    const tempSupabase = createClient(
-      environment.supabaseUrl,
-      environment.supabaseKey,
-      { auth: { persistSession: false } }
-    );
-
-    const passwordTemporal = datos.password ? undefined : this.generarPasswordTemporal();
-    const passwordFinal = datos.password || passwordTemporal!;
-
-    const { data: authData, error: authError } = await tempSupabase.auth.signUp({
-      email: datos.email.trim(),
-      password: passwordFinal
+  }): Promise<{ error: any; passwordTemporal?: string; id?: string }> {
+    const { data, error } = await this.supabase.functions.invoke('crear-empleado', {
+      body: {
+        nombre: datos.nombre,
+        email: datos.email,
+        password: datos.password,
+        local_id: datos.local_id
+      }
     });
 
-    if (authError) return { error: authError };
-
-    if (authData.user) {
-      const { error: profileError } = await this.supabase
-        .from('perfiles')
-        .insert([
-          {
-            id: authData.user.id,
-            nombre: datos.nombre,
-            rol: datos.rol,
-            local_id: datos.local_id
-          }
-        ]);
-
-      return { error: profileError, passwordTemporal };
+    if (error) {
+      // Si el servidor respondió con un error propio, se muestra su mensaje en español
+      let mensaje = error.message || 'No se pudo crear el empleado.';
+      try {
+        const respuesta = (error as any).context;
+        if (respuesta && typeof respuesta.json === 'function') {
+          const cuerpo = await respuesta.json();
+          if (cuerpo?.error) mensaje = cuerpo.error;
+        }
+      } catch {
+        // se usa el mensaje genérico
+      }
+      return { error: new Error(mensaje) };
     }
 
-    return { error: new Error('No se pudo crear el usuario') };
-  }
+    if (data?.error) {
+      return { error: new Error(data.error) };
+    }
 
-  private generarPasswordTemporal(longitud = 12): string {
-    const alfabeto = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
-    const bytes = new Uint32Array(longitud);
-    crypto.getRandomValues(bytes);
-    return Array.from(bytes, b => alfabeto[b % alfabeto.length]).join('');
+    return { error: null, id: data?.id, passwordTemporal: data?.passwordTemporal };
   }
 
   // --- ARCHIVOS ---
@@ -455,6 +469,7 @@ export class SupabaseService {
       .limit(20);
   }
 
+  // Pagos desde una fecha (YYYY-MM-DD), para calcular ingresos del mes
   async superadminPagosDesde(fechaDesde: string) {
     return await this.supabase
       .from('pagos')
@@ -462,9 +477,12 @@ export class SupabaseService {
       .gte('fecha_pago', fechaDesde);
   }
 
+  // ¿El usuario logueado es superadmin? (se valida en la base, sin depender de RLS en perfiles)
   async esSuperadmin() {
     return await this.supabase.rpc('es_superadmin');
   }
+
+  // --- REGISTRO DE USUARIOS Y LOCALES ---
 
   async signUpUser(email: string, password: string, options?: { data?: object }) {
     return await this.supabase.auth.signUp({
@@ -474,14 +492,10 @@ export class SupabaseService {
     });
   }
 
-  async localHabilitado(localId: number | string): Promise<boolean> {
-  const { data, error } = await this.supabase.rpc('local_habilitado', {
-    p_local_id: Number(localId)
-  });
-  if (error) { console.error('Error al verificar el local:', error); return true; }
-  return data === true;
-}
-
+  /**
+   * Crea el local del usuario recién registrado y lo vincula a su perfil.
+   * Devuelve { id, slug } con el enlace final (la base evita repetidos y palabras reservadas).
+   */
   async crearLocalPropio(nombre: string, slugSugerido?: string | null) {
     return await this.supabase.rpc('crear_local_propio', {
       p_nombre: nombre,

@@ -33,78 +33,65 @@ export class RegistroComponent {
     return this.registroForm.get(campo);
   }
 
+  // Es solo una sugerencia: la base de datos normaliza el enlace,
+  // evita repetidos y reserva palabras como "admin" o "login".
   private generarSlug(texto: string): string {
     return texto
       .toLowerCase()
       .trim()
-      .normalize('NFD').replace(/[\u0300-\u036f]/g, "")
+      .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
       .replace(/[^a-z0-9 -]/g, '')
       .replace(/\s+/g, '-')
       .replace(/-+/g, '-');
   }
 
   async onSubmit() {
-  if (this.registroForm.invalid) {
-    this.registroForm.markAllAsTouched();
-    return;
+    if (this.registroForm.invalid) {
+      this.registroForm.markAllAsTouched();
+      return;
+    }
+
+    this.cargando = true;
+    this.tipoModal = 'cargando';
+    this.mostrarModal = true;
+    this.errorRegistro = '';
+
+    const { nombre, nombreNegocio, email, telefono, password } = this.registroForm.value;
+    const slugSugerido = this.generarSlug(nombreNegocio);
+
+    try {
+      // 1. Crear usuario en Auth (el trigger de la base genera el perfil)
+      const { data: authData, error: authError } = await this.supabase.signUpUser(email, password, {
+        data: {
+          nombre: nombre,
+          nombre_negocio: nombreNegocio,
+          telefono: telefono
+        }
+      } as any);
+
+      if (authError) throw authError;
+
+      const userId = authData.user?.id;
+      if (!userId) throw new Error('No se pudo obtener el ID del usuario.');
+
+      // 2. Crear el local y vincularlo a tu perfil en un solo paso seguro (función de la base)
+      const { error: localError } = await this.supabase.crearLocalPropio(nombreNegocio, slugSugerido);
+
+      if (localError) throw localError;
+
+      // Éxito
+      this.tipoModal = 'exito';
+      setTimeout(() => {
+        this.cerrarModal();
+        this.router.navigate(['/admin']);
+      }, 2000);
+
+    } catch (err: any) {
+      this.cargando = false;
+      this.tipoModal = 'error';
+      this.errorRegistro = err?.message || 'Ocurrió un error al registrar la cuenta.';
+    }
   }
-
-  this.cargando = true;
-  this.tipoModal = 'cargando';
-  this.mostrarModal = true;
-  this.errorRegistro = '';
-
-  const { nombre, nombreNegocio, email, telefono, password } = this.registroForm.value;
-  const slugLocal = this.generarSlug(nombreNegocio);
-
-  try {
-    // 1. Crear usuario en Auth (enviando 'nombre' en options.data para que el trigger lo tome)
-    const { data: authData, error: authError } = await this.supabase.signUpUser(email, password, {
-      data: {
-        nombre: nombre,
-        nombre_negocio: nombreNegocio,
-        telefono: telefono
-      }
-    } as any);
-
-    if (authError) throw authError;
-
-    const userId = authData.user?.id;
-    if (!userId) throw new Error('No se pudo obtener el ID del usuario.');
-
-    // 2. Crear el local en la tabla 'locales'
-    const { data: localData, error: localError } = await this.supabase.supabase
-      .from('locales')
-      .insert([{
-        nombre: nombreNegocio,
-        slug: slugLocal
-      }])
-      .select()
-      .single();
-
-    if (localError) throw localError;
-
-    // 3. Vincular el 'local_id' recién creado al perfil que el trigger autogeneró
-    const { error: perfilUpdateError } = await this.supabase.supabase
-      .from('perfiles')
-      .update({ local_id: localData.id })
-      .eq('id', userId);
-
-    if (perfilUpdateError) throw perfilUpdateError;
-
-    // Éxito
-    this.tipoModal = 'exito';
-    setTimeout(() => {
-      this.cerrarModal();
-      this.router.navigate(['/admin']);
-    }, 2000);
-
-  } catch (err: any) {
-    this.cargando = false;
-    this.tipoModal = 'error';
-    this.errorRegistro = err.message || 'Ocurrió un error al registrar la cuenta.';
-  }
-}
 
   onIrALogin() {
     this.router.navigate(['/login']);
